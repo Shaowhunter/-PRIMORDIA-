@@ -2,7 +2,8 @@
 
 **오리지널 클래식 2.5D 오픈필드 턴제 펫 수집 RPG** — 화석 대륙을 걸으며 공룡형 펫을 포획·성장·합성·환생시키는 독립 웹게임.
 
-- 라이브: <https://shaowhunter.github.io/primordia-age/>
+- 라이브: <https://shaowhunter.github.io/-PRIMORDIA-/>
+- 저장소: <https://github.com/Shaowhunter/-PRIMORDIA->
 - 100% 오리지널 IP: 모든 명칭·아트·스토리·코드는 이 프로젝트의 자체 창작물입니다. (특정 상용 게임의 이름·캐릭터·맵·스프라이트·음원·코드를 사용하지 않습니다.)
 - 외부 라이브러리 0개: 순수 HTML + CSS + Vanilla JS(클래식 스크립트)로 동작하며, 효과음은 WebAudio로 실시간 합성합니다.
 
