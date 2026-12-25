@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#120b05">
+<meta name="description" content="태초기 (PRIMORDIA) — 오리지널 클래식 2.5D 오픈필드 턴제 펫 수집 RPG">
+<title>태초기 (PRIMORDIA)</title>
+<link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="world"></canvas>
+
+  <!-- ===== FIELD HUD ===== -->
+  <div id="hud" class="hidden">
+    <div class="hud-tl">
+      <div class="hud-card">
+        <div class="hud-face"><img id="hud-face" src="assets/hero_m.png" alt=""></div>
+        <div class="hud-info">
+          <div class="hud-name"><b id="hud-name">모험가</b><span id="hud-lv">Lv.1</span></div>
+          <div class="bar hp" id="hud-hp"><i style="width:100%"></i></div>
+          <div class="bar mp" id="hud-mp"><i style="width:100%"></i></div>
+        </div>
+      </div>
+      <div class="hud-region" id="hud-region">초원 거점 마을</div>
+      <canvas id="minimap" width="252" height="176" aria-label="미니맵"></canvas>
+    </div>
+    <div class="hud-tr">
+      <div class="stone-chip">🪨 <b id="hud-stones">0</b></div>
+      <button class="hud-round" id="btn-sound" aria-label="소리">🔊</button>
+      <button class="hud-round" id="btn-settings" aria-label="설정">⚙️</button>
+    </div>
+    <div class="hud-bl">
+      <button class="hud-pill" id="btn-lure">🔮 유인 구슬 <b id="hud-lure">0</b></button>
+      <button class="hud-pill" id="btn-warp">🌀 워프</button>
+      <button class="hud-pill" id="btn-auto">🤖 AUTO <b id="hud-auto">OFF</b></button>
+    </div>
+    <div class="hud-br">
+      <button class="hud-ico" id="btn-pets" aria-label="펫"><span>🦕</span><em>펫</em></button>
+      <button class="hud-ico" id="btn-gear" aria-label="장비"><span>🪓</span><em>장비</em></button>
+      <button class="hud-ico" id="btn-stats" aria-label="스탯"><span>💪</span><em>스탯</em></button>
+      <button class="hud-ico" id="btn-dex" aria-label="도감"><span>📖</span><em>도감</em></button>
+      <button class="hud-ico" id="btn-quest" aria-label="의뢰"><span>📜</span><em>의뢰</em></button>
+      <button class="hud-ico" id="btn-map" aria-label="지도"><span>🧭</span><em>지도</em></button>
+    </div>
+    <div class="banner" id="banner"></div>
+    <div class="joy hidden" id="joy"><div class="joy-base"></div><div class="joy-knob" id="joy-knob"></div></div>
+  </div>
+
+  <!-- ===== TITLE ===== -->
+  <div id="title">
+    <div class="t-shade"></div>
+    <div class="t-top">
+      <div class="t-kicker">오리지널 클래식 2.5D 오픈필드 RPG</div>
+      <h1 class="t-logo">태초기</h1>
+      <div class="t-sub">PRIMORDIA · 화석 대륙을 걷는 펫 수집 모험</div>
+    </div>
+    <div class="t-bottom">
+      <div id="slot-list"></div>
+      <button id="btn-new" class="btn btn-primary btn-xl">새 모험 시작</button>
+    </div>
+  </div>
+
+  <!-- ===== CREATE ===== -->
+  <div id="create" class="hidden">
+    <div class="create-scroll">
+      <div class="create-inner">
+        <div class="create-head">
+          <button class="icon-btn" id="cr-back" aria-label="뒤로">←</button>
+          <h2>태초의 아이</h2>
+          <span class="sp"></span>
+        </div>
+        <div class="cr-label">이름</div>
+        <input id="cr-name" class="cr-input" maxlength="8" placeholder="이름을 적어 주세요" autocomplete="off">
+        <div class="cr-label">성별</div>
+        <div class="cr-row" id="cr-gender">
+          <button class="cr-g" data-g="m">🧒 남자아이</button>
+          <button class="cr-g" data-g="f">👧 여자아이</button>
+        </div>
+
+        <div class="cr-label">속성 10칸 배분 <span class="cr-sub">인접한 2속성만 허용 · 합계 10 고정</span></div>
+        <div class="cr-attr" id="cr-attr"></div>
+        <div class="cr-attr-preview" id="cr-attr-preview"></div>
+
+        <div class="cr-label">함께할 첫 공룡</div>
+        <div class="cr-starters" id="cr-starters"></div>
+        <div class="cr-preview" id="cr-preview"></div>
+        <button class="btn btn-primary btn-xl" id="cr-start" disabled>이 땅으로 떠나기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== BATTLE ===== -->
+  <div id="battle" class="hidden">
+    <div class="bt-stage" id="bt-stage">
+      <div class="bt-top">
+        <div class="turn-queue" id="turn-queue"></div>
+        <div class="bt-round" id="battle-round">라운드 1</div>
+        <button class="bt-chip" id="bt-auto">AUTO</button>
+        <button class="bt-chip" id="bt-speed">×1</button>
+      </div>
+      <div id="enemy-row"></div>
+      <div id="ally-row"></div>
+      <div class="bt-badges" id="bt-badges"></div>
+      <div class="bt-log" id="battle-log"></div>
+      <div class="bt-flash" id="bt-flash"></div>
+      <div class="bt-result" id="battle-result"></div>
+    </div>
+    <div class="bt-bottom">
+      <div class="bp-head" id="bp-head"></div>
+      <div id="battle-panel"></div>
+    </div>
+  </div>
+
+  <!-- ===== TRANSITION ===== -->
+  <div id="wipe"><i class="w1"></i><i class="w2"></i></div>
+
+  <div id="sheet-root"></div>
+  <div id="toast-root"></div>
+</div>
+
+<script src="src/audio.js"></script>
+<script src="src/data.js"></script>
+<script src="src/math.js"></script>
+<script src="src/save.js"></script>
+<script src="src/world.js"></script>
+<script src="src/battle.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
