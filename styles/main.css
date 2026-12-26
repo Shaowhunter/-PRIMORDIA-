@@ -1522,3 +1522,101 @@ body{color:#3b2a18}
   .bt-wood .wb-btn{padding:0 5px;font-size:11px}
   .bt-wood .wb-btn b{font-size:10px}
 }
+
+/* =====================================================================
+   v4.2 — 페트 도감 83종 확장 · 계열/속성 필터 · 수집률 진행바 · 도감 상세 모달 · 포획 이동 카드
+   ===================================================================== */
+.dex-body{gap:7px}
+.dex-progress{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-radius:10px;background:linear-gradient(180deg,#fbf3e0,#eddcb6);border:2px solid #a8865a;box-shadow:0 2px 0 rgba(90,64,34,.28)}
+.dex-prog-meta{display:flex;align-items:baseline;justify-content:space-between;gap:6px;flex-wrap:wrap;font-family:var(--f-title);font-size:14px;color:#4a3420}
+.dex-prog-meta b{color:#a85f1c;font-size:17px}
+.dex-prog-meta small{font-family:var(--f-body);font-weight:800;font-size:11px;color:#7d6446}
+.dex-prog-bar{height:10px;border-radius:99px;background:rgba(60,44,28,.35);border:1.5px solid #6a4a2a;overflow:hidden}
+.dex-prog-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#7fbf5a,#e0a83a);transition:width .25s ease}
+.dex-search-row{display:flex;gap:5px;align-items:stretch;min-width:0}
+.dex-search,.cap-search{flex:1;min-width:0;height:38px;padding:0 10px;border-radius:9px;border:2px solid #a8865a;background:linear-gradient(180deg,#fffaf0,#f3e6c8);font-family:var(--f-body);font-weight:800;font-size:13px;color:#4a3420;outline:none}
+.dex-search:focus,.cap-search:focus{border-color:#c8741c;box-shadow:0 0 0 2px rgba(200,116,28,.25)}
+.dex-clear{flex:none;height:38px;padding:0 10px;border-radius:9px;border:2px solid #a8865a;background:linear-gradient(180deg,#e8d5a8,#cdb47e);font-family:var(--f-title);font-size:12.5px;color:#5a3d22}
+.dex-chip-row{display:flex;gap:4px;flex-wrap:wrap;min-width:0}
+.dex-chip{min-height:30px;padding:0 8px;border-radius:99px;border:1.5px solid #8a6a42;background:linear-gradient(180deg,#f3e6c8,#dcc79c);font-family:var(--f-title);font-size:12px;color:#5a3d22;white-space:nowrap}
+.dex-chip.el{padding:0 6px;display:inline-flex;align-items:center}
+.dex-chip.on{background:linear-gradient(180deg,#ffe08a,#f0a62c);border-color:#8a4a1c;color:#3d2208;box-shadow:0 0 0 2px rgba(240,166,44,.28)}
+.dex-count{font-size:11.5px;font-weight:800;color:#7d6446;text-align:right}
+.dex-card{appearance:none;-webkit-appearance:none;font:inherit;color:inherit;cursor:pointer;text-align:center;width:100%}
+.dex-card:hover{filter:brightness(1.03)}
+.dex-card:active{transform:translateY(1px)}
+.dex-card .dx-sub{flex-wrap:wrap;justify-content:center;text-align:center}
+.dex-card .dx-fam{font-weight:800;color:#6a4a2a}
+.dex-empty{grid-column:1/-1;text-align:center;padding:18px 8px;font-weight:800;color:#7d6446}
+.dex-detail{gap:8px}
+.ddx-hero{display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:12px;background:linear-gradient(180deg,#fbf3e0,#eddcb6);border:2px solid #a8865a;box-shadow:0 2px 0 rgba(90,64,34,.28)}
+.ddx-art{flex:none;width:104px;height:104px;border-radius:12px;background:radial-gradient(circle at 50% 42%,#5a3a26,#2c1a10);border:2px solid #7a5a34;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ddx-art img{max-width:100px;max-height:100px;object-fit:contain;filter:drop-shadow(0 4px 4px rgba(80,56,30,.28))}
+.ddx-art img.tinted{filter:var(--tint,none) drop-shadow(0 4px 4px rgba(80,56,30,.28))}
+.ddx-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.ddx-name{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-family:var(--f-title);font-size:20px;color:#3b2a18}
+.ddx-badges{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.ddx-badges .tag{font-size:10.5px;padding:1px 6px;height:20px}
+.ddx-desc{font-size:12.5px;font-weight:700;color:#6a5438;line-height:1.45}
+.ddx-status{font-size:11.5px;font-weight:800;color:#7d6446}
+.ddx-unseen{color:#a85f1c}
+.ddx-sec{padding:8px 10px;border-radius:12px;background:rgba(255,248,230,.82);border:2px solid #b08a4a;display:flex;flex-direction:column;gap:5px;min-width:0}
+.ddx-sec-h{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-family:var(--f-title);font-size:14.5px;color:#4a3420}
+.ddx-sec-h em{font-style:normal;font-family:var(--f-body);font-size:11px;font-weight:900;color:#a85f1c}
+.ddx-attrbar{height:20px}
+.ddx-elrow{display:flex;gap:4px;flex-wrap:wrap}
+.ddx-table{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:800;color:#3c2e20}
+.ddx-row{display:flex;align-items:center;gap:3px;min-width:0}
+.ddx-row > span{flex:1;min-width:0;text-align:center;padding:3px 1px;border-radius:6px;background:linear-gradient(180deg,#5a4632,#3c2e20);color:#ffeccd;font-family:var(--f-title);font-weight:400;font-size:12.5px;white-space:nowrap}
+.ddx-row > span:first-child{flex:0 0 76px;background:rgba(160,124,72,.22);color:#6a4a2a;font-size:11.5px}
+.ddx-row.head > span{background:none;color:#8a4a1c;font-size:12px;padding:0}
+.ddx-sum{font-size:12.5px;font-weight:800;color:#5a4227}
+.ddx-sum b{font-family:var(--f-title);font-weight:400;font-size:14px;color:#2f6a2a}
+.ddx-note{font-size:11px;font-weight:700;color:#7d6446;line-height:1.4}
+.ddx-zone{display:flex;flex-direction:column;gap:3px}
+.ddx-zone-main{display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:13px;color:#4a3420}
+.ddx-zone-sub{font-size:11.5px;font-weight:800;color:#6a5438;line-height:1.45}
+.ddx-zone-sub b{color:#a85f1c}
+.ddx-foot{font-size:11px;font-weight:800;color:#8a7255;text-align:center;padding-bottom:2px}
+/* 포획 이동 카드 (v4.2) */
+.cap-tools{display:flex;align-items:center;gap:6px;margin-bottom:6px;min-width:0}
+.cap-count{flex:none;font-size:11.5px;font-weight:900;color:#6a4a2a;background:rgba(255,248,230,.8);border:1.5px solid #b08a4a;border-radius:99px;padding:3px 8px;white-space:nowrap}
+.cap-grid{gap:7px}
+.cap-card{min-height:0;gap:4px;padding:7px 9px;min-width:0;overflow-wrap:anywhere}
+.cap-card.hidden{display:none}
+.capc-head{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0;width:100%}
+.capc-head b{font-size:14px;line-height:1.15}
+.cap-baby{font-family:var(--f-body);font-size:9.5px;font-weight:900;color:#245e20;background:linear-gradient(180deg,#e6ffd8,#bdeba8);border:1px solid #5a9a4a;border-radius:99px;padding:1px 5px;white-space:nowrap}
+.cap-attrbar{height:11px;width:100%;border-radius:4px;border-width:1.5px}
+.cap-attrbar i{font-size:8px}
+.capc-tags{display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0;width:100%}
+.capc-tags .tag{font-size:10px;padding:1px 5px;height:18px}
+.capc-tags em{font-style:normal;font-size:10.5px;font-weight:900;color:#8a4a1c;margin-left:auto}
+.cap-card small{display:block;width:100%;font-size:10.5px;font-weight:800;color:#7a5a34;line-height:1.3;white-space:normal;overflow-wrap:anywhere}
+.cap-card .capc-foot{font-size:10.5px;color:#5a4227}
+.cap-card.locked .capc-foot{color:#a3341e}
+@media (max-width:760px){
+  .ddx-hero{flex-direction:column;align-items:stretch}
+  .ddx-art{width:100%;height:96px}
+  .ddx-art img{max-height:92px}
+  .ddx-name{font-size:18px}
+  .ddx-row > span:first-child{flex-basis:64px;font-size:10.5px}
+  .ddx-row > span{font-size:11.5px}
+  .cap-card{padding:6px 7px}
+  .capc-head b{font-size:13px}
+}
+
+/* v4.2 모바일 전투 바 — [페트][상태][기능] 상시 노출 · 390px 한 줄 맞춤 */
+@media (max-width:620px){
+  .bt-wood{gap:2px;padding-left:8px;padding-right:8px;letter-spacing:0}
+  .bt-wood .wb-sep{display:none}
+  .bt-wood .wb-msg{display:none}
+  .bt-wood .wb-btn{height:24px;padding:0 4px;font-size:10px;gap:2px;letter-spacing:0}
+  .bt-wood .wb-btn b{font-size:9px;letter-spacing:0}
+  .bt-wood .wb-btn.wb-tiny{padding:0 4px;font-size:10px}
+}
+@media (max-width:400px){
+  .bt-wood{gap:2px;padding-left:7px;padding-right:7px}
+  .bt-wood .wb-btn{padding:0 4px;font-size:10.5px}
+  .bt-wood .wb-btn b{font-size:9.5px}
+}

@@ -18,56 +18,56 @@
   /* ---------------- 종족 ---------------- */
   const SPECIES = {
     earth: {
-      id: 'earth', name: '돌껍질', img: 'assets/pet_earth.png', el: 'earth', role: '탱커', rare: false, tier: 1,
+      id: 'earth', name: '돌껍질', img: 'assets/pet_earth.png', el: 'earth', attr: [10, 0, 0, 0], role: '탱커', rare: false, tier: 1,
       desc: '돌껍질 같은 갑옷으로 파티를 지키는 든든한 탱커. 물(수) 속성에게 강하다.',
       base: { hp: 52, atk: 9, def: 12, spd: 6 }, gr: { hp: 1.35, atk: 0.70, def: 1.40, spd: 0.55 },
       skill: { name: '돌진', mp: 8, kind: 'damage', power: 1.6, el: 'earth', aoe: false, desc: '단단한 몸통으로 적 1명을 들이받아 큰 대지 피해를 입힌다.' },
       drops: ['bone', 'stone'], exp: 22, stones: 8
     },
     water: {
-      id: 'water', name: '물방울룡', img: 'assets/pet_water.png', el: 'water', role: '균형', rare: false, tier: 1,
+      id: 'water', name: '물방울룡', img: 'assets/pet_water.png', el: 'water', attr: [0, 10, 0, 0], role: '균형', rare: false, tier: 1,
       desc: '공격·방어·순발이 고루 갖춰져 어떤 상황에서도 활약하는 올라운더.',
       base: { hp: 40, atk: 10, def: 9, spd: 9 }, gr: { hp: 1.0, atk: 1.0, def: 1.0, spd: 1.0 },
       skill: { name: '물대포', mp: 9, kind: 'damage', power: 1.62, el: 'water', aoe: false, desc: '맑은 물줄기를 쏘아 적 1명에게 물 속성 피해를 입힌다.' },
       drops: ['aqua', 'hide'], exp: 22, stones: 8
     },
     fire: {
-      id: 'fire', name: '불꽃랩터', img: 'assets/pet_fire.png', el: 'fire', role: '공격수', rare: false, tier: 1,
+      id: 'fire', name: '불꽃랩터', img: 'assets/pet_fire.png', el: 'fire', attr: [0, 0, 10, 0], role: '공격수', rare: false, tier: 1,
       desc: '높은 공격력과 스킬 화력이 자랑. 불 속성 기술로 단숨에 적을 눕힌다.',
       base: { hp: 34, atk: 15, def: 6, spd: 12 }, gr: { hp: 0.8, atk: 1.4, def: 0.6, spd: 1.2 },
       skill: { name: '불꽃발톱', mp: 10, kind: 'damage', power: 1.88, el: 'fire', aoe: false, desc: '불꽃이 서린 발톱으로 적 1명에게 강렬한 불 피해를 입힌다.' },
       drops: ['flame', 'bone'], exp: 22, stones: 8
     },
     wind: {
-      id: 'wind', name: '바람익룡', img: 'assets/pet_wind.png', el: 'wind', role: '순발형', rare: false, tier: 1,
+      id: 'wind', name: '바람익룡', img: 'assets/pet_wind.png', el: 'wind', attr: [0, 0, 0, 10], role: '순발형', rare: false, tier: 1,
       desc: '가장 빠른 순발력으로 늘 먼저 행동한다. 돌풍날개로 적 전체를 공격한다.',
       base: { hp: 32, atk: 10, def: 6, spd: 16 }, gr: { hp: 0.8, atk: 1.0, def: 0.6, spd: 1.6 },
       skill: { name: '돌풍날개', mp: 12, kind: 'damage', power: 1.18, el: 'wind', aoe: true, desc: '거센 날갯짓으로 모든 적에게 바람 속성 피해를 입힌다.' },
       drops: ['gale', 'hide'], exp: 22, stones: 8
     },
     rex: {
-      id: 'rex', name: '태양티라노', img: 'assets/pet_rex.png', el: 'fire', role: '희귀 보스', rare: true, tier: 2,
+      id: 'rex', name: '태양티라노', img: 'assets/pet_rex.png', el: 'fire', attr: [0, 0, 10, 0], role: '희귀 보스', rare: true, tier: 2,
       desc: '화석 대륙의 전설. 막강한 공격력의 태양포효를 지녔다.',
       base: { hp: 56, atk: 17, def: 10, spd: 10 }, gr: { hp: 1.3, atk: 1.5, def: 1.0, spd: 1.0 },
       skill: { name: '태양포효', mp: 12, kind: 'damage', power: 1.98, el: 'fire', aoe: false, desc: '작렬하는 태양의 포효로 적 1명에게 치명적인 불 피해를 입힌다.' },
       drops: ['flame', 'bone', 'steel'], exp: 60, stones: 24
     },
     brachio: {
-      id: 'brachio', name: '안개브라키오', img: 'assets/pet_brachio.png', el: 'water', role: '힐러·탱커', rare: true, tier: 2,
+      id: 'brachio', name: '안개브라키오', img: 'assets/pet_brachio.png', el: 'water', attr: [0, 10, 0, 0], role: '힐러·탱커', rare: true, tier: 2,
       desc: '깊은 안개 속에 사는 신비한 희귀종. 안개치유로 아군 전체를 회복시킨다.',
       base: { hp: 62, atk: 10, def: 12, spd: 6 }, gr: { hp: 1.5, atk: 0.9, def: 1.2, spd: 0.6 },
       skill: { name: '안개치유', mp: 10, kind: 'heal', healPct: 0.28, el: null, aoe: true, desc: '푸른 안개로 아군 전체의 HP를 최대치의 28%만큼 회복시킨다.' },
       drops: ['aqua', 'hide'], exp: 60, stones: 24
     },
     steelrex: {
-      id: 'steelrex', name: '강철 티라노', img: 'assets/boss_mech_rex.png', tint: null, el: 'earth', role: '👑 레이드 보스', rare: true, boss: true, tier: 3,
+      id: 'steelrex', name: '강철 티라노', img: 'assets/boss_mech_rex.png', tint: null, el: 'earth', attr: [10, 0, 0, 0], role: '👑 레이드 보스', rare: true, boss: true, tier: 3,
       desc: '고대 기계 제단을 지키는 강철 껍질의 폭군. 모든 적을 쓸어버리는 강철 폭풍을 쓴다.',
       base: { hp: 70, atk: 19, def: 14, spd: 10 }, gr: { hp: 1.5, atk: 1.7, def: 1.3, spd: 1.0 },
       skill: { name: '강철 폭풍', mp: 14, kind: 'damage', power: 1.35, el: 'earth', aoe: true, desc: '강철 파편의 폭풍으로 모든 적에게 대지 피해를 입힌다.' },
       drops: ['steel', 'flame', 'bone'], exp: 180, stones: 120
     },
     leviathan: {
-      id: 'leviathan', name: '심해 리바이어던', img: 'assets/boss_leviathan.png', tint: null, el: 'water', role: '👑 레이드 보스', rare: true, boss: true, tier: 3,
+      id: 'leviathan', name: '심해 리바이어던', img: 'assets/boss_leviathan.png', tint: null, el: 'water', attr: [0, 10, 0, 0], role: '👑 레이드 보스', rare: true, boss: true, tier: 3,
       desc: '용암 아래 심해에서 깨어난 거대 수룡. 심해 해일로 모든 적을 집어삼킨다.',
       base: { hp: 85, atk: 15, def: 13, spd: 8 }, gr: { hp: 1.8, atk: 1.1, def: 1.4, spd: 0.7 },
       skill: { name: '심해 해일', mp: 14, kind: 'damage', power: 1.3, el: 'water', aoe: true, desc: '거대한 해일로 모든 적에게 물 속성 피해를 입힌다.' },
@@ -86,9 +86,19 @@
     beast:      { id: 'beast',      name: '호랑이류', icon: '🐯', order: 6, capture: true, sub: '호랑이 계열' },
     guardian:   { id: 'guardian',   name: '수호짐승', icon: '🐲', order: 7, capture: true, sub: '4대 수호짐승' },
     aegis:      { id: 'aegis',      name: '수호공룡', icon: '🛡', order: 8, capture: true, sub: '6환생 수호공룡' },
-    raid:       { id: 'raid',       name: '레이드',   icon: '👑', order: 9 }
+    raid:       { id: 'raid',       name: '레이드',   icon: '👑', order: 9 },
+    /* ---- v4.2 신규 8계열 (포획 이동 · 도감 계열 필터 전부 연동) ---- */
+    mammoth:    { id: 'mammoth',    name: '만모류',   icon: '🐘', order: 10, capture: true, sub: '거대 맘모스 계열 · 초고체력 탱커 + 탑승' },
+    gorgon:     { id: 'gorgon',     name: '거신류',   icon: '🗿', order: 11, capture: true, sub: '강철 고르곤 계열 · 초고완력 원펀 + 탑승' },
+    saber:      { id: 'saber',      name: '맹수류',   icon: '🐅', order: 12, capture: true, sub: '원시 호랑이·맹수 계열 · 흑호/백호 희귀종 + 탑승' },
+    amphibian:  { id: 'amphibian',  name: '양서류',   icon: '🐸', order: 13, capture: true, sub: '개구리·수륙양서 계열 · 기습·치유·회피' },
+    insect:     { id: 'insect',     name: '갑충류',   icon: '🪲', order: 14, capture: true, sub: '곤충·갑충 계열 · 고순발·연타·독' },
+    canine:     { id: 'canine',     name: '사족류',   icon: '🐺', order: 15, capture: true, sub: '늑대·여우 계열 · 초고순발·치명타' },
+    longneck:   { id: 'longneck',   name: '장경룡류', icon: '🦕', order: 16, capture: true, sub: '장경룡·원시 거룡 계열 · 광역 브레스·고급 탑승' },
+    sabang:     { id: 'sabang',     name: '사방신수', icon: '🐉', order: 17, capture: true, sub: '사방신수·고대 수호 희귀 계열 · 레이드/환생/도감 보상' }
   };
-  const CAPTURE_FAMILIES = ['ohyeongje', 'crustacean', 'raptor', 'ptero', 'serpent', 'beast', 'guardian', 'aegis'];
+  const CAPTURE_FAMILIES = ['ohyeongje', 'crustacean', 'raptor', 'ptero', 'serpent', 'beast', 'guardian', 'aegis',
+    'mammoth', 'gorgon', 'saber', 'amphibian', 'insect', 'canine', 'longneck', 'sabang'];
   const NEW_SPECIES = {
     /* ---- 오형제(전사공룡) 계열 5종: S급 총성장 ~4.8~5.0 · 진화 성장 +0.48 → ~5.42~5.46 ---- */
     oh_earth: {
@@ -349,16 +359,494 @@
   };
   Object.keys(NEW_SPECIES).forEach(id => { NEW_SPECIES[id].id = id; SPECIES[id] = NEW_SPECIES[id]; });
 
-  const SPECIES_LIST = ['earth', 'water', 'fire', 'wind', 'rex', 'brachio', 'steelrex', 'leviathan'].concat(Object.keys(NEW_SPECIES));
+  /* =====================================================================
+     v4.2 오리지널 페트 도감 대폭 확장 — 신규 8계열 39종 + 오형제 진화형 5종 + 합성 1·2·3단계 3종 (총 47종 추가 → 도감 83종)
+     100% 태초기 오리지널 이름·설명·스킬. 기존 에셋 + CSS tint 조합으로 종별 색감 구분.
+     ===================================================================== */
+  const SPECIES_V42 = {
+    /* ============ 🐘 만모류 — 거대 맘모스 계열 (초고체력 탱커 + 탑승 가능) ============ */
+    mam_grass: {
+      name: '풀결만모', img: 'assets/pet_brachio.png', tint: 'hue-rotate(18deg) saturate(1.25) brightness(1.02)', el: 'earth', attr: [10, 0, 0, 0],
+      role: '초원 만모 탱커', roleTag: '탱커', family: 'mammoth', rare: false, tier: 1, ride: true,
+      desc: '초원 남쪽 풀언덕을 지키는 아기 만모. 풀결 같은 털 속에 두꺼운 지방층을 품고 있다.',
+      base: { hp: 66, atk: 8, def: 13, spd: 4 }, gr: { hp: 1.55, atk: 0.65, def: 1.40, spd: 0.42 },
+      skill: { name: '풀등들이받기', mp: 8, kind: 'damage', power: 1.52, el: 'earth', aoe: false, desc: '풀결 털을 앞세워 적 1명을 묵직하게 들이받아 대지 피해를 입힌다.' },
+      drops: ['hide', 'bone'], exp: 24, stones: 9,
+      zone: { map: 'meadow', x: 24, y: 22, name: '앞마당 초원 · 남쪽 풀언덕', lv: 6 }
+    },
+    mam_tide: {
+      name: '물결만모', img: 'assets/pet_brachio.png', tint: 'hue-rotate(-42deg) saturate(.95) brightness(1.08)', el: 'water', attr: [0, 10, 0, 0],
+      role: '지하연못 만모 탱커', roleTag: '탱커', family: 'mammoth', rare: false, tier: 2, ride: true,
+      desc: '소동굴 지하연못에서 물결을 일으키며 사는 만모. 젖은 몸은 더 무거워져 잘 밀리지 않는다.',
+      base: { hp: 72, atk: 9, def: 14, spd: 5 }, gr: { hp: 1.62, atk: 0.70, def: 1.36, spd: 0.44 },
+      skill: { name: '지하물줄기', mp: 9, kind: 'damage', power: 1.60, el: 'water', aoe: false, desc: '코끝으로 지하수를 뿜어 적 1명에게 물 피해를 입힌다.' },
+      drops: ['aqua', 'hide'], exp: 32, stones: 13,
+      zone: { map: 'cave1', x: 8, y: 22, name: '속삭임 소동굴 1층 · 서쪽 지하연못', lv: 20 }
+    },
+    mam_ember: {
+      name: '불꽃만모', img: 'assets/pet_brachio.png', tint: 'hue-rotate(-52deg) saturate(1.45) brightness(1.0)', el: 'fire', attr: [0, 0, 10, 0],
+      role: '용암틈 만모 탱커', roleTag: '탱커', family: 'mammoth', rare: false, tier: 2, ride: true,
+      desc: '소동굴 2층 용암틈에서 잠자는 만모. 등에 난 털끝마다 붉은 불티가 깃들어 있다.',
+      base: { hp: 70, atk: 12, def: 12, spd: 5 }, gr: { hp: 1.48, atk: 0.92, def: 1.20, spd: 0.48 },
+      skill: { name: '불꽃뿔들이받기', mp: 10, kind: 'damage', power: 1.72, el: 'fire', aoe: false, desc: '불꽃이 어린 뿔로 적 1명을 들이받아 강렬한 불 피해를 입힌다.' },
+      drops: ['flame', 'hide'], exp: 34, stones: 14,
+      zone: { map: 'cave2', x: 40, y: 26, name: '속삭임 소동굴 2층 · 동쪽 용암틈', lv: 32 }
+    },
+    mam_gale: {
+      name: '폭풍만모', img: 'assets/pet_brachio.png', tint: 'hue-rotate(95deg) saturate(1.1) brightness(1.05)', el: 'wind', attr: [0, 0, 0, 10],
+      role: '폭풍언덕 만모 탱커', roleTag: '탱커', family: 'mammoth', rare: false, tier: 2, ride: true,
+      desc: '수정벽 사이 바람길을 걷는 만모. 묵직한 몸집과 달리 발놀림이 유난히 가볍다.',
+      base: { hp: 68, atk: 11, def: 12, spd: 9 }, gr: { hp: 1.42, atk: 0.88, def: 1.08, spd: 0.78 },
+      skill: { name: '돌풍들이받기', mp: 10, kind: 'damage', power: 1.68, el: 'wind', aoe: false, desc: '거세게 몰아치는 바람을 두르고 적 1명을 들이받아 바람 피해를 입힌다.' },
+      drops: ['gale', 'hide'], exp: 38, stones: 16,
+      zone: { map: 'crystal', x: 8, y: 18, name: '깊은 수정 산호 던전 · 서쪽 수정벽', lv: 55 }
+    },
+    mam_prime: {
+      name: '태고만모왕', img: 'assets/pet_brachio.png', tint: 'hue-rotate(-12deg) saturate(.75) brightness(.9) contrast(1.08)', el: 'earth', attr: [8, 0, 0, 2],
+      role: '태고의 만모 왕', roleTag: '탱커', family: 'mammoth', rare: true, tier: 3, ride: true,
+      desc: '폭풍절벽 위에 홀로 서 있는 태고의 만모 왕. 한 번의 발구르기로 절벽 전체를 울린다.',
+      base: { hp: 90, atk: 14, def: 17, spd: 6 }, gr: { hp: 1.72, atk: 0.96, def: 1.44, spd: 0.52 },
+      skill: { name: '태고의 발구르기', mp: 13, kind: 'damage', power: 1.34, el: 'earth', aoe: true, desc: '대지를 울리는 발구르기로 모든 적에게 큰 대지 피해를 입힌다.' },
+      drops: ['stone', 'pearl', 'steel'], exp: 130, stones: 70,
+      zone: { map: 'raid', x: 46, y: 34, name: '고대 용암·기계 제단 · 남동쪽 폭풍절벽', lv: 105 }
+    },
+
+    /* ============ 🗿 거신류 — 강철 고르곤 계열 (초고완력·저순발 원펀형 + 탑승 가능) ============ */
+    gor_brass: {
+      name: '쇠뿔고르곤', img: 'assets/boss_mech_rex.png', tint: 'hue-rotate(28deg) saturate(.85) brightness(1.05) sepia(.25)', el: 'earth', attr: [10, 0, 0, 0],
+      role: '쇠광맥 거신', roleTag: '딜러', family: 'gorgon', rare: false, tier: 2, ride: true,
+      desc: '쇠광맥에서 녹슨 쇠뿔을 갈고 자라는 거신. 느리지만 한 방이 무시무시하다.',
+      base: { hp: 58, atk: 17, def: 12, spd: 4 }, gr: { hp: 1.15, atk: 1.55, def: 1.05, spd: 0.35 },
+      skill: { name: '쇠뿔분쇄', mp: 10, kind: 'damage', power: 1.96, el: 'earth', aoe: false, desc: '쇠뿔을 있는 힘껏 내리꽂아 적 1명에게 큰 대지 피해를 입힌다.' },
+      drops: ['stone', 'steel'], exp: 34, stones: 14,
+      zone: { map: 'cave1', x: 36, y: 28, name: '속삭임 소동굴 1층 · 남동쪽 쇠광맥', lv: 24 }
+    },
+    gor_lava: {
+      name: '용암고르곤', img: 'assets/boss_mech_rex.png', tint: 'hue-rotate(-38deg) saturate(1.55) brightness(1.0)', el: 'fire', attr: [0, 0, 10, 0],
+      role: '용암굴 거신', roleTag: '딜러', family: 'gorgon', rare: false, tier: 2, ride: true,
+      desc: '용암굴 바닥에서 식지 않은 암석 몸을 이끌고 일어나는 거신. 주먹 끝이 벌겋게 달아 있다.',
+      base: { hp: 56, atk: 18, def: 11, spd: 4 }, gr: { hp: 1.12, atk: 1.64, def: 1.00, spd: 0.36 },
+      skill: { name: '용암분쇄', mp: 11, kind: 'damage', power: 2.00, el: 'fire', aoe: false, desc: '달궈진 주먹을 내리쳐 적 1명에게 치명적인 불 피해를 입힌다.' },
+      drops: ['flame', 'steel'], exp: 38, stones: 16,
+      zone: { map: 'cave2', x: 8, y: 8, name: '속삭임 소동굴 2층 · 북서쪽 용암굴', lv: 40 }
+    },
+    gor_steel: {
+      name: '강철고르곤', img: 'assets/boss_mech_rex.png', tint: 'hue-rotate(16deg) saturate(.78) brightness(1.06) contrast(1.1)', el: 'earth', attr: [10, 0, 0, 0],
+      role: '강철폐허 거신', roleTag: '딜러', family: 'gorgon', rare: true, tier: 3, ride: true,
+      desc: '강철폐허의 주인. 온몸이 고대 강철판으로 덮여 있어 어떤 공격도 튕겨 낸다.',
+      base: { hp: 70, atk: 21, def: 14, spd: 5 }, gr: { hp: 1.35, atk: 1.68, def: 1.20, spd: 0.40 },
+      skill: { name: '강철분쇄포', mp: 13, kind: 'damage', power: 2.12, el: 'earth', aoe: false, desc: '강철 주먹을 직선으로 뻗어 적 1명에게 치명적인 대지 피해를 입힌다.' },
+      drops: ['steel', 'stone', 'pearl'], exp: 110, stones: 50,
+      zone: { map: 'raid', x: 10, y: 30, name: '고대 용암·기계 제단 · 서쪽 강철폐허', lv: 90 }
+    },
+    gor_abyss: {
+      name: '심해고르곤', img: 'assets/boss_leviathan.png', tint: 'hue-rotate(180deg) saturate(.8) brightness(1.05)', el: 'water', attr: [0, 10, 0, 0],
+      role: '심해수정 거신', roleTag: '딜러', family: 'gorgon', rare: false, tier: 2, ride: true,
+      desc: '심해수정 아래 가라앉아 있던 거신. 수압을 견디느라 껍질이 유난히 단단하다.',
+      base: { hp: 60, atk: 17, def: 12, spd: 5 }, gr: { hp: 1.20, atk: 1.55, def: 1.15, spd: 0.40 },
+      skill: { name: '심해분쇄', mp: 11, kind: 'damage', power: 1.98, el: 'water', aoe: false, desc: '물속에서 단단한 주먹을 뻗어 적 1명에게 큰 물 피해를 입힌다.' },
+      drops: ['aqua', 'steel'], exp: 44, stones: 20,
+      zone: { map: 'crystal', x: 48, y: 38, name: '깊은 수정 산호 던전 · 남동쪽 심해수정', lv: 70 }
+    },
+
+    /* ============ 🐅 맹수류 — 원시 호랑이·맹수 계열 (탑승 인기 · 흑호/백호 희귀종) ============ */
+    saber_grass: {
+      name: '풀숲호랑', img: 'assets/pet_rex.png', tint: 'hue-rotate(50deg) saturate(1.15) brightness(.98)', el: 'earth', attr: [10, 0, 0, 0],
+      role: '풀숲 맹수', roleTag: '딜러', family: 'saber', rare: false, tier: 1, ride: true,
+      desc: '키큰 풀숲에 몸을 숨기고 사냥감을 노리는 맹수. 등줄무늬가 풀색과 똑같이 변한다.',
+      base: { hp: 44, atk: 14, def: 8, spd: 12 }, gr: { hp: 1.05, atk: 1.30, def: 0.82, spd: 0.95 },
+      skill: { name: '풀숲덮치기', mp: 9, kind: 'damage', power: 1.78, el: 'earth', aoe: false, desc: '풀숲에서 뛰쳐나와 적 1명을 덮쳐 큰 대지 피해를 입힌다.' },
+      drops: ['hide', 'bone'], exp: 26, stones: 10,
+      zone: { map: 'meadow', x: 48, y: 12, name: '앞마당 초원 · 동쪽 키큰풀숲', lv: 8 }
+    },
+    saber_tide: {
+      name: '물결호랑', img: 'assets/pet_rex.png', tint: 'hue-rotate(170deg) saturate(1.05) brightness(1.02)', el: 'water', attr: [0, 10, 0, 0],
+      role: '지하폭포 맹수', roleTag: '딜러', family: 'saber', rare: false, tier: 2, ride: true,
+      desc: '지하폭포 물보라 속을 헤엄쳐 다니는 맹수. 젖은 털이 푸르게 빛난다.',
+      base: { hp: 46, atk: 15, def: 8, spd: 13 }, gr: { hp: 1.05, atk: 1.34, def: 0.82, spd: 1.00 },
+      skill: { name: '물결할퀴', mp: 10, kind: 'damage', power: 1.82, el: 'water', aoe: false, desc: '물보라를 일으키며 발톱을 내질러 적 1명에게 물 피해를 입힌다.' },
+      drops: ['aqua', 'hide'], exp: 32, stones: 13,
+      zone: { map: 'cave1', x: 14, y: 26, name: '속삭임 소동굴 1층 · 남서쪽 지하폭포', lv: 22 }
+    },
+    saber_flame: {
+      name: '불꽃호랑', img: 'assets/pet_rex.png', tint: 'hue-rotate(-14deg) saturate(1.4) brightness(1.02)', el: 'fire', attr: [0, 0, 10, 0],
+      role: '화염통로 맹수', roleTag: '딜러', family: 'saber', rare: false, tier: 2, ride: true,
+      desc: '화염통로를 누비는 맹수. 숨을 내쉴 때마다 갈기 끝에서 작은 불꽃이 튄다.',
+      base: { hp: 45, atk: 16, def: 8, spd: 13 }, gr: { hp: 1.02, atk: 1.40, def: 0.80, spd: 1.00 },
+      skill: { name: '불꽃연격', mp: 10, kind: 'damage', power: 1.86, el: 'fire', aoe: false, desc: '불꽃을 두른 발톱으로 연달아 할퀴어 적 1명에게 불 피해를 입힌다.' },
+      drops: ['flame', 'hide'], exp: 36, stones: 15,
+      zone: { map: 'cave2', x: 42, y: 8, name: '속삭임 소동굴 2층 · 북동쪽 화염통로', lv: 36 }
+    },
+    saber_gale: {
+      name: '바람호랑', img: 'assets/pet_rex.png', tint: 'hue-rotate(115deg) saturate(1.05) brightness(1.06)', el: 'wind', attr: [0, 0, 0, 10],
+      role: '산호광장 맹수', roleTag: '딜러', family: 'saber', rare: false, tier: 2, ride: true,
+      desc: '산호광장을 바람처럼 가로지르는 맹수. 발소리조차 들리지 않는다.',
+      base: { hp: 43, atk: 15, def: 8, spd: 16 }, gr: { hp: 0.98, atk: 1.32, def: 0.78, spd: 1.22 },
+      skill: { name: '바람할퀴', mp: 10, kind: 'damage', power: 1.84, el: 'wind', aoe: false, desc: '바람을 가르는 발톱으로 적 1명에게 바람 피해를 입힌다.' },
+      drops: ['gale', 'hide'], exp: 40, stones: 17,
+      zone: { map: 'crystal', x: 30, y: 28, name: '깊은 수정 산호 던전 · 중앙 산호광장', lv: 50 }
+    },
+    saber_black: {
+      name: '흑호왕', img: 'assets/pet_rex.png', tint: 'hue-rotate(230deg) saturate(.45) brightness(.62) contrast(1.15)', el: 'wind', attr: [3, 0, 0, 7],
+      role: '검은바위 흑호', roleTag: '딜러', family: 'saber', rare: true, tier: 3, ride: true,
+      desc: '검은바위 위에 군림하는 흑호의 왕. 어둠 속에서 눈동자만 번뜩인다.',
+      base: { hp: 52, atk: 20, def: 10, spd: 16 }, gr: { hp: 1.10, atk: 1.58, def: 0.90, spd: 1.14 },
+      skill: { name: '흑염할퀴', mp: 13, kind: 'damage', power: 2.08, el: 'wind', aoe: false, critBonus: 0.2, desc: '검은 바람을 두른 발톱으로 적 1명의 급소를 노려 치명적인 바람 피해를 입힌다.' },
+      drops: ['gale', 'pearl', 'flame'], exp: 120, stones: 60,
+      zone: { map: 'raid', x: 36, y: 30, name: '고대 용암·기계 제단 · 동남쪽 검은바위', lv: 100 }
+    },
+    saber_white: {
+      name: '백호신', img: 'assets/pet_rex.png', tint: 'hue-rotate(185deg) saturate(.25) brightness(1.28) contrast(.95)', el: 'wind', attr: [0, 0, 5, 5],
+      role: '백호제단 성수', roleTag: '딜러', family: 'saber', rare: true, tier: 3, ride: true,
+      desc: '백호제단을 지키는 눈처럼 흰 맹수. 신성한 기운이 서린 갈기가 바람을 가른다.',
+      base: { hp: 54, atk: 18, def: 11, spd: 15 }, gr: { hp: 1.14, atk: 1.50, def: 0.94, spd: 1.10 },
+      skill: { name: '백호쇄도', mp: 13, kind: 'damage', power: 1.36, el: 'wind', aoe: true, desc: '하얀 바람을 일으키며 쇄도해 모든 적에게 바람 피해를 입힌다.' },
+      drops: ['gale', 'pearl', 'stone'], exp: 100, stones: 50,
+      zone: { map: 'crystal', x: 12, y: 38, name: '깊은 수정 산호 던전 · 남서쪽 백호제단', lv: 80 }
+    },
+
+    /* ============ 🐸 양서류 — 개구리·수륙양서 계열 (기습·치유·회피 특화) ============ */
+    fang_pond: {
+      name: '연못개굴', img: 'assets/pet_water.png', tint: 'hue-rotate(95deg) saturate(1.35) brightness(1.05)', el: 'water', attr: [0, 10, 0, 0],
+      role: '연못둑 양서', roleTag: '순발', family: 'amphibian', rare: false, tier: 1, ride: false,
+      desc: '서쪽 연못둑에서 한밤중에 울어대는 개구리. 혀가 튀어나오는 속도가 눈으로 못 쫓을 만큼 빠르다.',
+      base: { hp: 36, atk: 10, def: 7, spd: 14 }, gr: { hp: 0.90, atk: 0.98, def: 0.70, spd: 1.44 },
+      skill: { name: '기습물수리', mp: 8, kind: 'damage', power: 1.50, el: 'water', aoe: false, critBonus: 0.2, desc: '뒤에서 튀어나와 물을 튀기며 적 1명의 급소를 수리친다.' },
+      drops: ['aqua', 'hide'], exp: 22, stones: 8,
+      zone: { map: 'meadow', x: 10, y: 28, name: '앞마당 초원 · 서쪽 연못둑', lv: 4 }
+    },
+    fang_mist: {
+      name: '독안개개굴', img: 'assets/pet_water.png', tint: 'hue-rotate(-55deg) saturate(1.1) brightness(.92) sepia(.25)', el: 'water', attr: [4, 6, 0, 0],
+      role: '안개연못 양서', roleTag: '순발', family: 'amphibian', rare: false, tier: 2, ride: false,
+      desc: '안개연못 수면을 뿌옇게 띄우는 양서. 안개 속에서 나타나 기습하는 것을 좋아한다.',
+      base: { hp: 42, atk: 11, def: 8, spd: 14 }, gr: { hp: 0.96, atk: 1.02, def: 0.76, spd: 1.42 },
+      skill: { name: '안개기습', mp: 9, kind: 'damage', power: 1.68, el: 'water', aoe: false, critBonus: 0.2, desc: '안개 속에서 나타나 적 1명의 빈틈을 노려 물 피해를 입힌다.' },
+      drops: ['aqua', 'stone'], exp: 30, stones: 12,
+      zone: { map: 'cave1', x: 30, y: 20, name: '속삭임 소동굴 1층 · 중앙 안개연못', lv: 18 }
+    },
+    fang_heal: {
+      name: '치유개굴', img: 'assets/pet_water.png', tint: 'hue-rotate(15deg) saturate(.85) brightness(1.14)', el: 'water', attr: [0, 10, 0, 0],
+      role: '약수터 치유 양서', roleTag: '지원', family: 'amphibian', rare: false, tier: 2, ride: false,
+      desc: '약수터에 사는 온순한 양서. 울음소리만 들어도 상처가 아물어 아군을 돌본다.',
+      base: { hp: 48, atk: 9, def: 9, spd: 12 }, gr: { hp: 1.12, atk: 0.82, def: 0.90, spd: 1.22 },
+      skill: { name: '맑은 치유', mp: 10, kind: 'heal', healPct: 0.30, el: null, aoe: true, desc: '맑은 약수안개로 아군 전체의 HP를 최대치의 30%만큼 회복시킨다.' },
+      drops: ['aqua', 'pearl'], exp: 32, stones: 13,
+      zone: { map: 'cave2', x: 20, y: 18, name: '속삭임 소동굴 2층 · 중앙 약수터', lv: 34 }
+    },
+    fang_crystal: {
+      name: '수정개굴', img: 'assets/pet_water.png', tint: 'hue-rotate(150deg) saturate(1.3) brightness(1.1)', el: 'water', attr: [0, 10, 0, 0],
+      role: '수정웅덩이 양서', roleTag: '순발', family: 'amphibian', rare: false, tier: 2, ride: false,
+      desc: '수정웅덩이의 반짝이는 물을 등에 얹고 사는 양서. 몸이 수정처럼 투명하게 빛난다.',
+      base: { hp: 46, atk: 12, def: 9, spd: 15 }, gr: { hp: 1.02, atk: 1.08, def: 0.80, spd: 1.46 },
+      skill: { name: '수정수리', mp: 10, kind: 'damage', power: 1.72, el: 'water', aoe: false, critBonus: 0.15, desc: '수정처럼 단단한 물혀를 튕겨 적 1명에게 물 피해를 입힌다.' },
+      drops: ['aqua', 'gale'], exp: 40, stones: 17,
+      zone: { map: 'crystal', x: 22, y: 38, name: '깊은 수정 산호 던전 · 남서쪽 수정웅덩이', lv: 48 }
+    },
+    fang_thunder: {
+      name: '천둥개굴', img: 'assets/pet_water.png', tint: 'hue-rotate(235deg) saturate(1.25) brightness(1.08)', el: 'wind', attr: [0, 0, 0, 10],
+      role: '천둥웅덩이 양서', roleTag: '순발', family: 'amphibian', rare: false, tier: 2, ride: false,
+      desc: '천둥웅덩이에서 번개가 칠 때마다 함께 울어대는 양서. 도약 속도가 번개처럼 빠르다.',
+      base: { hp: 44, atk: 13, def: 8, spd: 18 }, gr: { hp: 0.92, atk: 1.12, def: 0.74, spd: 1.58 },
+      skill: { name: '천둥도약', mp: 11, kind: 'damage', power: 1.80, el: 'wind', aoe: false, critBonus: 0.2, desc: '천둥처럼 튀어올라 적 1명의 급소를 내리쳐 바람 피해를 입힌다.' },
+      drops: ['gale', 'aqua'], exp: 44, stones: 20,
+      zone: { map: 'crystal', x: 44, y: 22, name: '깊은 수정 산호 던전 · 동쪽 천둥웅덩이', lv: 62 }
+    },
+
+    /* ============ 🪲 갑충류 — 곤충·갑충 계열 (고순발·연타/독 특화) ============ */
+    bug_scarab: {
+      name: '딱정갑충', img: 'assets/pet_earth.png', tint: 'hue-rotate(210deg) saturate(1.2) brightness(.88)', el: 'earth', attr: [10, 0, 0, 0],
+      role: '돌밭 갑충', roleTag: '순발', family: 'insect', rare: false, tier: 1, ride: false,
+      desc: '돌밭을 굴러다니는 단단한 갑충. 등껍질로 돌을 밀어내고 연달아 들이받는다.',
+      base: { hp: 34, atk: 11, def: 9, spd: 15 }, gr: { hp: 0.78, atk: 0.96, def: 0.78, spd: 1.50 },
+      skill: { name: '갑각연격', mp: 8, kind: 'multi', power: 0.72, hits: 2, el: 'earth', aoe: false, desc: '단단한 등껍질로 적 1명을 2연타해 대지 피해를 입힌다.' },
+      drops: ['bone', 'stone'], exp: 24, stones: 9,
+      zone: { map: 'meadow', x: 36, y: 34, name: '앞마당 초원 · 남동쪽 돌밭', lv: 10 }
+    },
+    bug_stag: {
+      name: '불꽃사슴벌', img: 'assets/pet_fire.png', tint: 'hue-rotate(28deg) saturate(1.3) brightness(.95)', el: 'fire', attr: [0, 0, 10, 0],
+      role: '버섯굴 사슴벌', roleTag: '순발', family: 'insect', rare: false, tier: 2, ride: false,
+      desc: '뜨거운 버섯굴에 사는 사슴벌. 집게 사이로 불똥이 튀며 빠르게 연타한다.',
+      base: { hp: 36, atk: 13, def: 8, spd: 16 }, gr: { hp: 0.80, atk: 1.10, def: 0.70, spd: 1.56 },
+      skill: { name: '불꽃집게연타', mp: 9, kind: 'multi', power: 0.62, hits: 3, el: 'fire', aoe: false, desc: '불꽃이 어린 집게로 적 1명을 3연타해 불 피해를 입힌다.' },
+      drops: ['flame', 'bone'], exp: 30, stones: 12,
+      zone: { map: 'cave1', x: 42, y: 30, name: '속삭임 소동굴 1층 · 남동쪽 버섯굴', lv: 26 }
+    },
+    bug_venom: {
+      name: '독침갑충', img: 'assets/pet_wind.png', tint: 'hue-rotate(-35deg) saturate(1.35) brightness(.9)', el: 'wind', attr: [4, 0, 0, 6],
+      role: '독버섯굴 갑충', roleTag: '순발', family: 'insect', rare: false, tier: 2, ride: false,
+      desc: '독버섯굴에서 자란 갑충. 꼬리 끝 독침을 빠르게 세 번 찔러 넣는다.',
+      base: { hp: 36, atk: 13, def: 8, spd: 18 }, gr: { hp: 0.78, atk: 1.08, def: 0.68, spd: 1.66 },
+      skill: { name: '맹독침연타', mp: 10, kind: 'multi', power: 0.58, hits: 3, el: 'wind', aoe: false, desc: '독기를 실은 침으로 적 1명을 3연타해 바람 피해를 입힌다.' },
+      drops: ['gale', 'bone'], exp: 34, stones: 14,
+      zone: { map: 'cave2', x: 40, y: 16, name: '속삭임 소동굴 2층 · 동쪽 독버섯굴', lv: 38 }
+    },
+    bug_longhorn: {
+      name: '수정하늘소', img: 'assets/pet_wind.png', tint: 'hue-rotate(155deg) saturate(1.35) brightness(1.12)', el: 'wind', attr: [0, 0, 0, 10],
+      role: '수정숲 하늘소', roleTag: '순발', family: 'insect', rare: false, tier: 2, ride: false,
+      desc: '수정숲 사이를 날아다니는 하늘소. 수정 같은 더듬이로 빠르게 네 번 찌른다.',
+      base: { hp: 34, atk: 13, def: 7, spd: 20 }, gr: { hp: 0.74, atk: 1.05, def: 0.64, spd: 1.85 },
+      skill: { name: '수정뿔난타', mp: 11, kind: 'multi', power: 0.55, hits: 4, el: 'wind', aoe: false, desc: '수정뿔로 적 1명을 4연타해 바람 피해를 입힌다.' },
+      drops: ['gale', 'aqua'], exp: 40, stones: 17,
+      zone: { map: 'crystal', x: 34, y: 38, name: '깊은 수정 산호 던전 · 남쪽 수정숲', lv: 52 }
+    },
+    bug_cicada: {
+      name: '천둥매미', img: 'assets/pet_wind.png', tint: 'hue-rotate(265deg) saturate(1.45) brightness(1.14)', el: 'wind', attr: [0, 0, 0, 10],
+      role: '천둥탑 매미', roleTag: '순발', family: 'insect', rare: true, tier: 3, ride: false,
+      desc: '천둥탑 꼭대기에서 울음소리로 폭풍을 부르는 매미. 다섯 번 연속으로 울려 적을 몰아붙인다.',
+      base: { hp: 36, atk: 15, def: 7, spd: 24 }, gr: { hp: 0.72, atk: 1.12, def: 0.62, spd: 2.02 },
+      skill: { name: '천둥연음', mp: 13, kind: 'multi', power: 0.46, hits: 5, el: 'wind', aoe: false, desc: '천둥 같은 울음으로 적 1명을 5연타해 바람 피해를 입힌다.' },
+      drops: ['gale', 'steel', 'pearl'], exp: 90, stones: 40,
+      zone: { map: 'raid', x: 46, y: 8, name: '고대 용암·기계 제단 · 북동쪽 천둥탑', lv: 85 }
+    },
+
+    /* ============ 🐺 사족류 — 늑대·여우 계열 (초고순발·크리티컬 특화) ============ */
+    fang_dawn: {
+      name: '새벽늑대', img: 'assets/pet_wind.png', tint: 'hue-rotate(-95deg) saturate(1.25) brightness(1.02)', el: 'wind', attr: [0, 0, 0, 10],
+      role: '여명언덕 늑대', roleTag: '순발', family: 'canine', rare: false, tier: 1, ride: false,
+      desc: '여명언덕에서 해 뜨기 전에 먼저 달리는 늑대. 새벽바람을 가르는 이빨이 날카롭다.',
+      base: { hp: 38, atk: 13, def: 7, spd: 17 }, gr: { hp: 0.86, atk: 1.12, def: 0.66, spd: 1.42 },
+      skill: { name: '새벽물기', mp: 9, kind: 'damage', power: 1.66, el: 'wind', aoe: false, critBonus: 0.2, desc: '새벽바람처럼 달려들어 적 1명의 목덜미를 물어 바람 피해를 입힌다.' },
+      drops: ['gale', 'hide'], exp: 26, stones: 10,
+      zone: { map: 'meadow', x: 50, y: 36, name: '앞마당 초원 · 남동쪽 여명언덕', lv: 12 }
+    },
+    fang_frost: {
+      name: '서리여우', img: 'assets/pet_water.png', tint: 'hue-rotate(30deg) saturate(.55) brightness(1.22)', el: 'water', attr: [0, 10, 0, 0],
+      role: '서리굴 여우', roleTag: '순발', family: 'canine', rare: false, tier: 2, ride: false,
+      desc: '서리굴 입구에 하얀 숨을 내쉬며 사는 여우. 발자국마다 서리가 내려앉는다.',
+      base: { hp: 38, atk: 13, def: 7, spd: 18 }, gr: { hp: 0.86, atk: 1.10, def: 0.66, spd: 1.52 },
+      skill: { name: '서리물기', mp: 10, kind: 'damage', power: 1.70, el: 'water', aoe: false, critBonus: 0.25, desc: '차가운 이빨로 적 1명의 급소를 물어 물 피해를 입힌다.' },
+      drops: ['aqua', 'gale'], exp: 32, stones: 13,
+      zone: { map: 'cave1', x: 8, y: 8, name: '속삭임 소동굴 1층 · 북서쪽 서리굴', lv: 28 }
+    },
+    fang_flame: {
+      name: '불꽃여우', img: 'assets/pet_fire.png', tint: 'hue-rotate(22deg) saturate(1.45) brightness(1.08)', el: 'fire', attr: [0, 0, 10, 0],
+      role: '불꽃굴 여우', roleTag: '순발', family: 'canine', rare: false, tier: 2, ride: false,
+      desc: '꼬리 끝에 작은 불씨를 띄우고 다니는 여우. 불꽃굴 깊은 곳을 나는 듯 달린다.',
+      base: { hp: 37, atk: 14, def: 7, spd: 19 }, gr: { hp: 0.84, atk: 1.15, def: 0.64, spd: 1.55 },
+      skill: { name: '불꽃꼬리', mp: 10, kind: 'damage', power: 1.78, el: 'fire', aoe: false, critBonus: 0.25, desc: '불꽃 꼬리를 휘둘러 적 1명에게 강렬한 불 피해를 입힌다.' },
+      drops: ['flame', 'gale'], exp: 36, stones: 15,
+      zone: { map: 'cave2', x: 8, y: 22, name: '속삭임 소동굴 2층 · 서쪽 불꽃굴', lv: 42 }
+    },
+    fang_storm: {
+      name: '폭풍늑대', img: 'assets/pet_wind.png', tint: 'hue-rotate(190deg) saturate(1.4) brightness(.95)', el: 'wind', attr: [0, 0, 0, 10],
+      role: '폭풍협곡 늑대', roleTag: '순발', family: 'canine', rare: false, tier: 2, ride: true,
+      desc: '폭풍협곡 바람을 등에 지고 달리는 늑대. 사나운 기세로 연달아 물어뜯는다.',
+      base: { hp: 40, atk: 15, def: 7, spd: 21 }, gr: { hp: 0.88, atk: 1.20, def: 0.66, spd: 1.68 },
+      skill: { name: '폭풍연물기', mp: 11, kind: 'multi', power: 0.60, hits: 3, el: 'wind', aoe: false, desc: '폭풍 같은 속도로 적 1명을 3연타해 바람 피해를 입힌다.' },
+      drops: ['gale', 'hide'], exp: 44, stones: 20,
+      zone: { map: 'crystal', x: 40, y: 38, name: '깊은 수정 산호 던전 · 남동쪽 폭풍협곡', lv: 58 }
+    },
+    fang_gold: {
+      name: '황금여우', img: 'assets/pet_fire.png', tint: 'hue-rotate(42deg) saturate(1.6) brightness(1.16) contrast(1.05)', el: 'fire', attr: [0, 0, 5, 5],
+      role: '황금제단 여우', roleTag: '순발', family: 'canine', rare: true, tier: 3, ride: true,
+      desc: '황금제단 위를 지키는 빛나는 여우. 한 번의 도약으로 적의 급소를 단번에 꿰뚫는다.',
+      base: { hp: 42, atk: 16, def: 8, spd: 23 }, gr: { hp: 0.86, atk: 1.28, def: 0.70, spd: 1.86 },
+      skill: { name: '황금일섬', mp: 13, kind: 'damage', power: 2.05, el: 'fire', aoe: false, critBonus: 0.35, desc: '황금빛 섬광처럼 파고들어 적 1명의 급소에 치명적인 불 피해를 입힌다.' },
+      drops: ['flame', 'gale', 'pearl'], exp: 100, stones: 50,
+      zone: { map: 'raid', x: 40, y: 24, name: '고대 용암·기계 제단 · 동쪽 황금제단', lv: 95 }
+    },
+
+    /* ============ 🦕 장경룡류 — 장경룡·원시 거룡 계열 (광역 브레스·고급 탑승) ============ */
+    long_mist: {
+      name: '안개장경룡', img: 'assets/pet_brachio.png', tint: 'hue-rotate(-12deg) saturate(.85) brightness(1.08)', el: 'water', attr: [0, 10, 0, 0],
+      role: '지하호수 장경룡', roleTag: '탱커', family: 'longneck', rare: false, tier: 2, ride: true,
+      desc: '지하호수 수면에 안개를 내리는 장경룡. 긴 목으로 호수 전체를 굽어본다.',
+      base: { hp: 62, atk: 11, def: 11, spd: 7 }, gr: { hp: 1.48, atk: 0.90, def: 1.08, spd: 0.56 },
+      skill: { name: '안개숨결', mp: 11, kind: 'damage', power: 1.15, el: 'water', aoe: true, desc: '차가운 안개 숨결을 뿜어 모든 적에게 물 피해를 입힌다.' },
+      drops: ['aqua', 'hide'], exp: 32, stones: 13,
+      zone: { map: 'cave2', x: 44, y: 30, name: '속삭임 소동굴 2층 · 남동쪽 지하호수', lv: 30 }
+    },
+    long_terra: {
+      name: '대지장경룡', img: 'assets/pet_brachio.png', tint: 'hue-rotate(55deg) saturate(1.05) brightness(.94)', el: 'earth', attr: [10, 0, 0, 0],
+      role: '대지동굴 장경룡', roleTag: '탱커', family: 'longneck', rare: false, tier: 2, ride: true,
+      desc: '대지동굴의 흙먼지를 뒤집으며 걷는 장경룡. 무거운 발소리에 돌가루가 흩날린다.',
+      base: { hp: 68, atk: 11, def: 12, spd: 6 }, gr: { hp: 1.55, atk: 0.90, def: 1.18, spd: 0.52 },
+      skill: { name: '대지숨결', mp: 11, kind: 'damage', power: 1.16, el: 'earth', aoe: true, desc: '흙먼지 숨결을 뿜어 모든 적에게 대지 피해를 입힌다.' },
+      drops: ['stone', 'hide'], exp: 38, stones: 16,
+      zone: { map: 'cave2', x: 24, y: 32, name: '속삭임 소동굴 2층 · 남쪽 대지동굴', lv: 44 }
+    },
+    long_flame: {
+      name: '불꽃장경룡', img: 'assets/pet_brachio.png', tint: 'hue-rotate(-70deg) saturate(1.45) brightness(1.02)', el: 'fire', attr: [0, 0, 10, 0],
+      role: '화염수정 장경룡', roleTag: '딜러', family: 'longneck', rare: false, tier: 2, ride: true,
+      desc: '화염수정 곁에서 몸을 데우는 장경룡. 입에서 뿜는 숨결이 수정을 녹인다.',
+      base: { hp: 64, atk: 14, def: 10, spd: 8 }, gr: { hp: 1.50, atk: 1.10, def: 1.04, spd: 0.66 },
+      skill: { name: '화염브레스', mp: 12, kind: 'damage', power: 1.20, el: 'fire', aoe: true, desc: '타오르는 숨결을 뿜어 모든 적에게 불 피해를 입힌다.' },
+      drops: ['flame', 'aqua'], exp: 44, stones: 20,
+      zone: { map: 'crystal', x: 46, y: 16, name: '깊은 수정 산호 던전 · 동북쪽 화염수정', lv: 66 }
+    },
+    long_storm: {
+      name: '폭풍장경룡', img: 'assets/pet_brachio.png', tint: 'hue-rotate(135deg) saturate(1.2) brightness(1.06)', el: 'wind', attr: [0, 0, 0, 10],
+      role: '폭풍산호 장경룡', roleTag: '딜러', family: 'longneck', rare: false, tier: 2, ride: true,
+      desc: '폭풍산호 사이 구름을 헤치고 내려오는 장경룡. 긴 목을 휘둘러 돌풍을 만든다.',
+      base: { hp: 62, atk: 13, def: 10, spd: 11 }, gr: { hp: 1.44, atk: 1.06, def: 0.98, spd: 0.86 },
+      skill: { name: '폭풍숨결', mp: 12, kind: 'damage', power: 1.18, el: 'wind', aoe: true, desc: '거센 돌풍 숨결을 뿜어 모든 적에게 바람 피해를 입힌다.' },
+      drops: ['gale', 'aqua'], exp: 46, stones: 22,
+      zone: { map: 'crystal', x: 8, y: 8, name: '깊은 수정 산호 던전 · 북서쪽 폭풍산호', lv: 74 }
+    },
+    long_ancient: {
+      name: '태고거룡', img: 'assets/pet_brachio.png', tint: 'hue-rotate(-8deg) saturate(.7) brightness(.86) contrast(1.1)', el: 'earth', attr: [6, 4, 0, 0],
+      role: '태고제단 거룡', roleTag: '탱커', family: 'longneck', rare: true, tier: 3, ride: true,
+      desc: '태고제단에 몸을 둔 원시 거룡. 한 번의 포효로 제단 전체가 진동한다.',
+      base: { hp: 86, atk: 15, def: 15, spd: 8 }, gr: { hp: 1.68, atk: 1.02, def: 1.32, spd: 0.58 },
+      skill: { name: '태고의 포효', mp: 14, kind: 'damage', power: 1.32, el: 'earth', aoe: true, desc: '태고의 포효로 모든 적에게 큰 대지 피해를 입힌다.' },
+      drops: ['pearl', 'steel', 'stone'], exp: 150, stones: 110,
+      zone: { map: 'raid', x: 8, y: 16, name: '고대 용암·기계 제단 · 서북쪽 태고제단', lv: 110 }
+    },
+
+    /* ============ 🐉 사방신수 — 고대 수호 희귀 계열 (레이드/환생/도감 달성 보상 + 최심부 출현) ============ */
+    sab_azure: {
+      name: '청룡신수', img: 'assets/pet_brachio.png', tint: 'hue-rotate(-22deg) saturate(1.35) brightness(1.06) contrast(1.05)', el: 'water', attr: [0, 10, 0, 0],
+      role: '사방신수 · 동방', roleTag: '딜러', family: 'sabang', rare: true, tier: 3, ride: true,
+      desc: '동방 청룡제단에 깃든 사방신수. 푸른 해일을 불러 모든 적을 쓸어버린다.',
+      base: { hp: 80, atk: 15, def: 14, spd: 10 }, gr: { hp: 1.60, atk: 1.06, def: 1.28, spd: 0.78 },
+      skill: { name: '청룡의 해일', mp: 14, kind: 'damage', power: 1.30, el: 'water', aoe: true, desc: '푸른 해일을 일으켜 모든 적에게 큰 물 피해를 입힌다.' },
+      drops: ['aqua', 'pearl', 'steel'], exp: 160, stones: 120,
+      zone: { map: 'raid', x: 24, y: 12, name: '고대 용암·기계 제단 · 중앙 청룡제단', lv: 120 }
+    },
+    sab_vermilion: {
+      name: '주작신수', img: 'assets/pet_wind.png', tint: 'hue-rotate(-50deg) saturate(1.6) brightness(1.05) contrast(1.05)', el: 'fire', attr: [0, 0, 10, 0],
+      role: '사방신수 · 남방', roleTag: '딜러', family: 'sabang', rare: true, tier: 3, ride: true,
+      desc: '남방 주작제단을 불꽃으로 밝히는 사방신수. 날갯짓 한 번에 화염폭풍이 휘몰아친다.',
+      base: { hp: 70, atk: 19, def: 11, spd: 13 }, gr: { hp: 1.42, atk: 1.40, def: 1.02, spd: 0.92 },
+      skill: { name: '주작의 화염폭풍', mp: 14, kind: 'damage', power: 1.32, el: 'fire', aoe: true, desc: '불꽃 폭풍을 일으켜 모든 적에게 큰 불 피해를 입힌다.' },
+      drops: ['flame', 'pearl', 'steel'], exp: 170, stones: 125,
+      zone: { map: 'raid', x: 24, y: 32, name: '고대 용암·기계 제단 · 남쪽 주작제단', lv: 125 }
+    },
+    sab_white: {
+      name: '백호신수', img: 'assets/pet_rex.png', tint: 'hue-rotate(180deg) saturate(.2) brightness(1.32) contrast(.92)', el: 'wind', attr: [0, 0, 0, 10],
+      role: '사방신수 · 서방', roleTag: '순발', family: 'sabang', rare: true, tier: 3, ride: true,
+      desc: '서방 백호제단의 바람을 다스리는 사방신수. 폭풍보다 먼저 적진에 닿는다.',
+      base: { hp: 68, atk: 18, def: 11, spd: 17 }, gr: { hp: 1.36, atk: 1.34, def: 1.00, spd: 1.10 },
+      skill: { name: '백호의 폭풍', mp: 14, kind: 'damage', power: 1.28, el: 'wind', aoe: true, desc: '하얀 폭풍을 불러 모든 적에게 큰 바람 피해를 입힌다.' },
+      drops: ['gale', 'pearl', 'steel'], exp: 170, stones: 130,
+      zone: { map: 'raid', x: 8, y: 8, name: '고대 용암·기계 제단 · 북서쪽 백호제단', lv: 130 }
+    },
+    sab_black: {
+      name: '현무신수', img: 'assets/pet_brachio.png', tint: 'hue-rotate(150deg) saturate(.35) brightness(.68) contrast(1.15)', el: 'earth', attr: [10, 0, 0, 0],
+      role: '사방신수 · 북방', roleTag: '탱커', family: 'sabang', rare: true, tier: 3, ride: true,
+      desc: '북방 현무제단의 대지를 떠받치는 사방신수. 등에 진 암반이 그대로 방벽이 된다.',
+      base: { hp: 92, atk: 14, def: 17, spd: 7 }, gr: { hp: 1.75, atk: 1.00, def: 1.45, spd: 0.58 },
+      skill: { name: '현무의 대지진', mp: 14, kind: 'damage', power: 1.28, el: 'earth', aoe: true, desc: '대지를 뒤흔들어 모든 적에게 큰 대지 피해를 입힌다.' },
+      drops: ['stone', 'pearl', 'steel'], exp: 180, stones: 140,
+      zone: { map: 'raid', x: 48, y: 36, name: '고대 용암·기계 제단 · 남동쪽 현무제단', lv: 135 }
+    },
+
+    /* ============ 🦖 오형제 진화형 5종 — S+ 총성장 5.42~5.46 (진화 전용 · 야생 미출현) ============ */
+    oh_earth_evo: {
+      name: '대지황제 오형', img: 'assets/pet_earth.png', tint: 'hue-rotate(-34deg) saturate(1.45) brightness(1.06) contrast(1.05)', el: 'earth', attr: [10, 0, 0, 0],
+      role: '진화 전사공룡', roleTag: '탱커', family: 'ohyeongje', rare: true, tier: 3, ride: true, evoFrom: 'oh_earth',
+      acquire: '오형제 진화 — 바위오형 고대종(Lv.60) 진화',
+      desc: '바위오형이 진화한 최종 형태. 대지를 나눠 진 군주처럼 묵직한 주먹을 휘두른다.',
+      base: { hp: 74, atk: 14, def: 16, spd: 9 }, gr: { hp: 1.58, atk: 1.00, def: 1.48, spd: 0.54 },
+      skill: { name: '대지황제의 주먹', mp: 12, kind: 'damage', power: 2.05, el: 'earth', aoe: false, desc: '대지황제의 주먹을 내질러 적 1명에게 치명적인 대지 피해를 입힌다.' },
+      drops: ['stone', 'pearl'], exp: 100, stones: 60
+    },
+    oh_fire_evo: {
+      name: '화염제왕 오형', img: 'assets/pet_fire.png', tint: 'hue-rotate(-20deg) saturate(1.55) brightness(1.05) contrast(1.05)', el: 'fire', attr: [0, 0, 10, 0],
+      role: '진화 전사공룡', roleTag: '딜러', family: 'ohyeongje', rare: true, tier: 3, ride: true, evoFrom: 'oh_fire',
+      acquire: '오형제 진화 — 화염오형 고대종(Lv.60) 진화',
+      desc: '화염오형이 진화한 최종 형태. 불꽃 발톱이 타는 듯한 궤적을 그리며 적을 갈라 버린다.',
+      base: { hp: 64, atk: 19, def: 11, spd: 12 }, gr: { hp: 1.30, atk: 1.54, def: 1.02, spd: 0.74 },
+      skill: { name: '화염제왕의 발톱', mp: 12, kind: 'damage', power: 2.06, el: 'fire', aoe: false, desc: '불꽃이 서린 발톱으로 적 1명에게 치명적인 불 피해를 입힌다.' },
+      drops: ['flame', 'pearl'], exp: 100, stones: 60
+    },
+    oh_steam_evo: {
+      name: '증기현왕 오형', img: 'assets/pet_water.png', tint: 'hue-rotate(-40deg) saturate(1.45) brightness(1.06) contrast(1.05)', el: 'water', attr: [0, 3, 7, 0],
+      role: '진화 전사공룡', roleTag: '딜러', family: 'ohyeongje', rare: true, tier: 3, ride: true, evoFrom: 'oh_water3fire7',
+      acquire: '오형제 진화 — 물불오형 고대종(Lv.60) 진화',
+      desc: '물불오형이 진화한 최종 형태. 끓어오른 증기를 폭발시켜 전장을 뿌옇게 뒤덮는다.',
+      base: { hp: 66, atk: 17, def: 12, spd: 11 }, gr: { hp: 1.36, atk: 1.40, def: 1.12, spd: 0.72 },
+      skill: { name: '증기현왕의 폭발', mp: 12, kind: 'damage', power: 1.98, el: 'water', aoe: false, desc: '끓어오른 증기를 터뜨려 적 1명에게 치명적인 물 피해를 입힌다.' },
+      drops: ['aqua', 'pearl'], exp: 100, stones: 60
+    },
+    oh_cyclone_evo: {
+      name: '회오리패왕 오형', img: 'assets/pet_fire.png', tint: 'hue-rotate(90deg) saturate(1.3) brightness(1.06) contrast(1.05)', el: 'wind', attr: [0, 0, 5, 5],
+      role: '진화 전사공룡', roleTag: '딜러', family: 'ohyeongje', rare: true, tier: 3, ride: true, evoFrom: 'oh_fire5wind5',
+      acquire: '오형제 진화 — 불바람오형 고대종(Lv.60) 진화',
+      desc: '불바람오형이 진화한 최종 형태. 불꽃과 바람을 섞어 거대한 회오리를 몰고 다닌다.',
+      base: { hp: 60, atk: 17, def: 10, spd: 15 }, gr: { hp: 1.22, atk: 1.40, def: 0.94, spd: 1.04 },
+      skill: { name: '회오리패왕의 돌격', mp: 12, kind: 'damage', power: 1.94, el: 'wind', aoe: false, desc: '불꽃 회오리를 두르고 돌격해 적 1명에게 큰 바람 피해를 입힌다.' },
+      drops: ['gale', 'pearl'], exp: 100, stones: 60
+    },
+    oh_storm_evo: {
+      name: '돌풍천왕 오형', img: 'assets/pet_wind.png', tint: 'hue-rotate(-35deg) saturate(1.35) brightness(1.08) contrast(1.05)', el: 'wind', attr: [0, 0, 2, 8],
+      role: '진화 전사공룡', roleTag: '순발', family: 'ohyeongje', rare: true, tier: 3, ride: true, evoFrom: 'oh_fire2wind8',
+      acquire: '오형제 진화 — 돌풍오형 고대종(Lv.60) 진화',
+      desc: '돌풍오형이 진화한 최종 형태. 오형제 중 가장 빨라 적이 눈치채기 전에 폭풍이 몰아친다.',
+      base: { hp: 56, atk: 16, def: 10, spd: 18 }, gr: { hp: 1.12, atk: 1.32, def: 0.90, spd: 1.26 },
+      skill: { name: '돌풍천왕의 폭풍', mp: 12, kind: 'damage', power: 1.90, el: 'wind', aoe: false, desc: '돌풍을 가르는 돌격으로 적 1명에게 큰 바람 피해를 입힌다.' },
+      drops: ['gale', 'pearl'], exp: 100, stones: 60
+    },
+
+    /* ============ 🦖 오형제 합성 1·2·3단계 — S+ 총성장 5.40 → 5.64 → 5.90 (합성 전용 · 야생 미출현) ============ */
+    oh_synth1: {
+      name: '오형 합성체', img: 'assets/pet_earth.png', tint: 'hue-rotate(-48deg) saturate(1.3) brightness(.98) contrast(1.12)', el: 'earth', attr: [6, 0, 0, 4],
+      role: '합성 1단계 · 전사공룡', roleTag: '딜러', family: 'ohyeongje', rare: true, tier: 3, ride: true, synthStage: 1,
+      acquire: '오형제 합성 1단계 — 진화형 오형제 2마리 합성',
+      desc: '두 오형제의 힘을 하나로 합친 합성체. 오형제의 기술을 이어받아 전장을 가른다.',
+      base: { hp: 80, atk: 16, def: 14, spd: 10 }, gr: { hp: 1.56, atk: 1.08, def: 1.36, spd: 0.58 },
+      skill: { name: '오형 연계참', mp: 12, kind: 'damage', power: 1.46, el: 'earth', aoe: true, desc: '오형제의 연계 기술로 모든 적에게 큰 대지 피해를 입힌다.' },
+      drops: ['steel', 'pearl'], exp: 140, stones: 80
+    },
+    oh_synth2: {
+      name: '오형 합성신수', img: 'assets/pet_rex.png', tint: 'hue-rotate(140deg) saturate(1.25) brightness(1.04) contrast(1.1)', el: 'wind', attr: [0, 0, 4, 6],
+      role: '합성 2단계 · 전사공룡', roleTag: '딜러', family: 'ohyeongje', rare: true, tier: 3, ride: true, synthStage: 2,
+      acquire: '오형제 합성 2단계 — 오형 합성체 2마리 합성',
+      desc: '합성체들이 다시 힘을 합쳐 태어난 신수. 폭풍 같은 연계 공격으로 적진을 쓸어버린다.',
+      base: { hp: 88, atk: 19, def: 16, spd: 12 }, gr: { hp: 1.62, atk: 1.20, def: 1.40, spd: 0.56 },
+      skill: { name: '오형 합성포', mp: 13, kind: 'damage', power: 1.60, el: 'wind', aoe: true, desc: '합성된 힘을 폭발시켜 모든 적에게 큰 바람 피해를 입힌다.' },
+      drops: ['steel', 'pearl'], exp: 160, stones: 100
+    },
+    oh_synth3: {
+      name: '태초 전사신', img: 'assets/pet_rex.png', tint: 'hue-rotate(-15deg) saturate(1.5) brightness(1.1) contrast(1.08) drop-shadow(0 0 6px #ffd27a)', el: 'earth', attr: [10, 0, 0, 0],
+      role: '합성 3단계 · 최종 전사공룡', roleTag: '딜러', family: 'ohyeongje', rare: true, tier: 3, ride: true, synthStage: 3,
+      acquire: '오형제 합성 3단계 — 오형 합성신수 2마리 합성 · 최종 전사공룡',
+      desc: '오형제 진화·합성 트리의 끝. 태초의 전사신이라 불리며 한 번의 일격으로 대지를 가른다.',
+      base: { hp: 98, atk: 23, def: 18, spd: 14 }, gr: { hp: 1.70, atk: 1.32, def: 1.46, spd: 0.52 },
+      skill: { name: '태초전사신의 일격', mp: 15, kind: 'damage', power: 1.62, el: 'earth', aoe: true, desc: '태초의 힘을 담아 내리쳐 모든 적에게 치명적인 대지 피해를 입힌다.' },
+      drops: ['steel', 'pearl'], exp: 200, stones: 150
+    }
+  };
+  Object.keys(SPECIES_V42).forEach(id => { SPECIES_V42[id].id = id; SPECIES[id] = SPECIES_V42[id]; });
+
+  const SPECIES_LIST = ['earth', 'water', 'fire', 'wind', 'rex', 'brachio', 'steelrex', 'leviathan'].concat(Object.keys(NEW_SPECIES)).concat(Object.keys(SPECIES_V42));
   const STARTERS = ['earth', 'water', 'fire', 'wind'];
   const OHYEONGJE_IDS = ['oh_earth', 'oh_fire', 'oh_water3fire7', 'oh_fire5wind5', 'oh_fire2wind8'];
+  const OH_EVO_IDS = ['oh_earth_evo', 'oh_fire_evo', 'oh_steam_evo', 'oh_cyclone_evo', 'oh_storm_evo'];
+  const OH_SYNTH_IDS = ['oh_synth1', 'oh_synth2', 'oh_synth3'];
   const AEGIS_IDS = ['aegis_terra', 'aegis_pyro', 'aegis_tide', 'aegis_gale'];
+  const V42_FAMILY_IDS = ['mammoth', 'gorgon', 'saber', 'amphibian', 'insect', 'canine', 'longneck', 'sabang'];
+  const ROLE_TAGS = ['탱커', '딜러', '순발', '지원'];
 
   /* 계열별 분류 (기존 8종은 classic/raid) */
   Object.keys(SPECIES).forEach(id => {
     const sp = SPECIES[id];
     if (!sp.family) sp.family = (!NEW_SPECIES[id] && (id === 'steelrex' || id === 'leviathan')) ? 'raid' : 'classic';
+    /* v4.2: 탑승 가능 여부 기본값(기존 종은 전부 가능 유지) + 역할 태그 정규화 */
+    if (sp.ride == null) sp.ride = true;
+    if (!sp.roleTag) {
+      if (sp.skill && sp.skill.kind === 'heal') sp.roleTag = '지원';
+      else if (sp.base.def >= sp.base.atk && sp.base.def >= sp.base.spd) sp.roleTag = '탱커';
+      else if (sp.base.spd >= sp.base.atk + 3) sp.roleTag = '순발';
+      else sp.roleTag = '딜러';
+    }
   });
+  /* v4.2: 야생 출현 구역(zone)이 없는 종의 획득법 안내 (도감 상세 · 획득 경로) */
+  const ACQUIRE_NOTES = {
+    earth: '스타터 선택 · 앞마당 초원 야생 출현', water: '스타터 선택 · 앞마당 초원 야생 출현',
+    fire: '스타터 선택 · 앞마당 초원 야생 출현', wind: '스타터 선택 · 앞마당 초원 야생 출현',
+    rex: '속삭임 소동굴 2층 · 깊은 수정 산호 던전 · 고대 제단에서 희귀 출현 · 환생 2·3회 선물',
+    brachio: '속삭임 소동굴 1~2층 · 깊은 수정 산호 던전에서 희귀 출현 · 환생 1·4회 선물',
+    steelrex: '고대 용암·기계 제단 보스(Lv.100) 격파 · 환생 5회 선물',
+    leviathan: '고대 용암·기계 제단 보스(Lv.120) 격파 · 환생 6회 선물 · 전설의 펫 알',
+    raid_tyrant: '레이드 허브 — 강철 폭군 도전 (입문)', raid_colossus: '레이드 허브 — 철갑 거신 도전 (강철 폭군 격파 후 발견)',
+    raid_seadragon: '레이드 허브 — 강철 해룡 도전 (철갑 거신 격파 후 발견)', raid_firedragon: '레이드 허브 — 화염 강철룡 도전 (강철 해룡 격파 후 발견)',
+    raid_stormwing: '레이드 허브 — 폭풍 강철익룡 도전 (화염 강철룡 격파 후 발견)',
+    sab_azure: '고대 용암·기계 제단 동방 출현(Lv.120+) · 레이드 상점 수호의 펫 알 · 환생·도감 달성 보상',
+    sab_vermilion: '고대 용암·기계 제단 남방 출현(Lv.125+) · 레이드 상점 수호의 펫 알 · 환생·도감 달성 보상',
+    sab_white: '고대 용암·기계 제단 서방 출현(Lv.130+) · 레이드 상점 수호의 펫 알 · 환생·도감 달성 보상',
+    sab_black: '고대 용암·기계 제단 북방 출현(Lv.135+) · 레이드 상점 수호의 펫 알 · 환생·도감 달성 보상'
+  };
 
 
   /* ---------------- 맵 ---------------- */
@@ -431,6 +919,14 @@
    ['cave2', 'raptor_ember', 2], ['cave2', 'serp_frost', 2], ['cave2', 'tiger_flame', 2], ['cave2', 'oh_earth', 1],
    ['crystal', 'ptero_night', 2], ['crystal', 'serp_tide', 2], ['crystal', 'tiger_dusk', 2], ['crystal', 'oh_water3fire7', 1], ['crystal', 'oh_fire5wind5', 1],
    ['raid', 'oh_fire', 1], ['raid', 'oh_fire2wind8', 1]
+  ].forEach(([m, sp, w]) => { MAPS[m].pool.push(sp); MAPS[m].weights.push(w); });
+  /* v4.2: 신규 8계열 39종을 레벨대·속성 테마에 맞게 8개 사냥터 구간(5개 맵)에 자연스럽게 배치 (Lv.1 베이비 + 펫 포획 모드 연동) */
+  [['meadow', 'mam_grass', 2], ['meadow', 'fang_pond', 2], ['meadow', 'bug_scarab', 2], ['meadow', 'saber_grass', 2], ['meadow', 'fang_dawn', 2],
+   ['cave1', 'mam_tide', 2], ['cave1', 'gor_brass', 2], ['cave1', 'saber_tide', 2], ['cave1', 'fang_mist', 2], ['cave1', 'bug_stag', 2], ['cave1', 'fang_frost', 2],
+   ['cave2', 'mam_ember', 2], ['cave2', 'gor_lava', 2], ['cave2', 'saber_flame', 2], ['cave2', 'fang_heal', 2], ['cave2', 'bug_venom', 2], ['cave2', 'fang_flame', 2], ['cave2', 'long_mist', 2], ['cave2', 'long_terra', 2],
+   ['crystal', 'mam_gale', 2], ['crystal', 'gor_abyss', 2], ['crystal', 'saber_gale', 2], ['crystal', 'saber_white', 1], ['crystal', 'fang_crystal', 2], ['crystal', 'fang_thunder', 2], ['crystal', 'bug_longhorn', 2], ['crystal', 'fang_storm', 2], ['crystal', 'long_flame', 2], ['crystal', 'long_storm', 2],
+   ['raid', 'mam_prime', 1], ['raid', 'gor_steel', 2], ['raid', 'saber_black', 1], ['raid', 'bug_cicada', 2], ['raid', 'fang_gold', 1], ['raid', 'long_ancient', 1],
+   ['raid', 'sab_azure', 1], ['raid', 'sab_vermilion', 1], ['raid', 'sab_white', 1], ['raid', 'sab_black', 1]
   ].forEach(([m, sp, w]) => { MAPS[m].pool.push(sp); MAPS[m].weights.push(w); });
   MAPS.meadow.babyRate = 0.16; MAPS.cave1.babyRate = 0.14; MAPS.cave2.babyRate = 0.12; MAPS.crystal.babyRate = 0.12; MAPS.raid.babyRate = 0.10;
 
@@ -548,7 +1044,7 @@
   /* 금속 파편 전용 레이드 상점 */
   const RAID_SHOP = [
     { id: 'egg_legend', name: '전설의 펫 알', ic: '🥚', cost: 300, kind: 'egg', pool: ['rex', 'brachio', 'leviathan'], minGrade: 'S', desc: '전설급 펫 1마리 (태양티라노·안개브라키오·심해 리바이어던, S등급 이상)' },
-    { id: 'egg_guard', name: '수호의 펫 알', ic: '🥚', cost: 600, kind: 'egg', pool: ['guard_azure', 'guard_white', 'guard_red', 'guard_black', 'aegis_terra', 'aegis_pyro', 'aegis_tide', 'aegis_gale'], minGrade: 'S', desc: '수호급 펫 1마리 (4대 수호짐승·6환생 수호공룡, S등급 이상)' },
+    { id: 'egg_guard', name: '수호의 펫 알', ic: '🥚', cost: 600, kind: 'egg', pool: ['guard_azure', 'guard_white', 'guard_red', 'guard_black', 'aegis_terra', 'aegis_pyro', 'aegis_tide', 'aegis_gale', 'sab_azure', 'sab_vermilion', 'sab_white', 'sab_black'], minGrade: 'S', desc: '수호급 펫 1마리 (4대 수호짐승·6환생 수호공룡·사방신수, S등급 이상)' },
     { id: 'awaken_earth', name: '하급 대지의 각성석', ic: '🪨', cost: 80, kind: 'awaken', key: 'awaken_earth', desc: '펫 각성 재료 — 펫정보에서 사용 시 각성 +1 (스탯 +3%, 최대 5)' },
     { id: 'awaken_water', name: '하급 물의 각성석', ic: '💧', cost: 80, kind: 'awaken', key: 'awaken_water', desc: '펫 각성 재료 — 펫정보에서 사용 시 각성 +1 (스탯 +3%, 최대 5)' },
     { id: 'awaken_fire', name: '하급 불의 각성석', ic: '🔥', cost: 80, kind: 'awaken', key: 'awaken_fire', desc: '펫 각성 재료 — 펫정보에서 사용 시 각성 +1 (스탯 +3%, 최대 5)' },
@@ -766,7 +1262,7 @@
     MAX_LV, MAX_LV_6, MAX_PET_LV, MAX_PET_LV_RB, REBIRTH_LV, maxHeroLv, maxPetLv, MAX_REBIRTH, MAX_PET_RB, PARTY_MAX, BOX_MAX, LINEUP_MAX, MAX_ENH, MAX_BONUS_FRUIT,
     DAGUL, RIDE_STAGES, PET_REBIRTH_COST, TITLES, REBIRTH_GIFTS,
     QUEST_TYPES, CONTRIB_MILESTONES, ATTR_PRESETS, STAT_PRESETS,
-    FAMILIES, CAPTURE_FAMILIES, OHYEONGJE_IDS, AEGIS_IDS,
+    FAMILIES, CAPTURE_FAMILIES, OHYEONGJE_IDS, AEGIS_IDS, OH_EVO_IDS, OH_SYNTH_IDS, V42_FAMILY_IDS, ROLE_TAGS, ACQUIRE_NOTES,
     RB_STAGES, rbStage, rbStyle, DEFAULT_BOT, HUNT_ZONES, VILLAGE_AREAS, REBIRTH_CAVES, BATTLE_SETTINGS_DEFAULT, PET_KEEP_GRADES,
     BUILD_PRESETS, CLASSIC_PRESETS, CLASSIC_CONST,
     EXP_GUIDE: { heroExpNeed: null }

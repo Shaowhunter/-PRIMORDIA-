@@ -1070,6 +1070,7 @@
   /** v4.0: 1탭 탑승/해제 — 탑승 학습(ride>0)을 마친 파티 펫을 주인공과 일체화 */
   function toggleRidePet(pet) {
     const g = P.G; const sp = D.SPECIES[pet.sp];
+    if (sp.ride === false) { toast(`🚫 ${sp.name}은(는) 탑승할 수 없는 종이에요`); if (P.sfx) P.sfx.deny(); return false; }
     if (g.riding === pet.id) {
       g.riding = null; Save.saveNow(); if (P.sfx) P.sfx.click();
       toast('🐎 탑승을 해제했어요 — 탑승 보너스가 사라집니다'); updateHud(); return true;
@@ -1147,9 +1148,9 @@
             <div class="hint-card">탑승 시 필드 이동속도 UP + 주인공 <b>+ATK/+DEF/+SPD/+HP</b> (기본 4%×단계 + 탑승 펫 스탯 10%×단계).<br>탑승 중인 펫은 전투에서 <b>주인공과 일체화</b>되어 앞열에 중복 출전하지 않고, 주인공 피격의 25%를 대신 나눠 받습니다.</div>
             <div class="pv-ride-now">${isRiding ? `🐎 <b>${esc(sp.name)}</b> 탑승 중 (Lv.${pet.ride})` : '현재 탑승하지 않음'}</div>
             <button class="btn ${isRiding ? 'btn-ghost' : 'btn-primary'} btn-xl" data-ride-toggle ${inBattle ? 'disabled' : ''}>${isRiding ? '🚫 탑승 해제' : (pet.ride > 0 ? '🐎 1탭 탑승' : '탑승 학습 필요')}</button>
-            <div class="hint-card">${nextRide ? `다음 학습: <b>${nextRide.name}</b> — Lv.${nextRide.lv} 이상 · 🪨 ${rideCost}${g.flags.doc_ride ? ' (희귀 탑승 문서 -30%)' : ''}` : '최고 단계 탑승 완료!'}</div>
+            <div class="hint-card">${nextRide ? `다음 학습: <b>${nextRide.name}</b> — Lv.${nextRide.lv} 이상 · 🪨 ${rideCost}${g.flags.doc_ride ? ' (희귀 탑승 문서 -30%)' : ''}` : '최고 단계 탑승 완료!'}${sp.ride === false ? '<br>🚫 <b>이 종은 탑승할 수 없어요</b> (탑승 가능 종: 만모·고르곤·맹수·장경룡·사방신수·오형제 진화/합성 등).' : ''}</div>
             <div class="barn-actions">
-              <button class="btn btn-primary" data-act="ridelearn" ${(!inBattle && nextRide && pet.lv >= nextRide.lv && g.stones >= rideCost) ? '' : 'disabled'}>${nextRide ? `탑승 학습 Lv.${pet.ride + 1} (🪨 ${rideCost})` : '탑승 MAX'}</button>
+              <button class="btn btn-primary" data-act="ridelearn" ${(!inBattle && sp.ride !== false && nextRide && pet.lv >= nextRide.lv && g.stones >= rideCost) ? '' : 'disabled'}>${sp.ride === false ? '🚫 탑승 불가 종' : (nextRide ? `탑승 학습 Lv.${pet.ride + 1} (🪨 ${rideCost})` : '탑승 MAX')}</button>
               <button class="btn btn-ghost" data-act="move" ${inBattle ? 'disabled' : ''}>${inParty ? '📦 우리로 보내기' : '🏕 파티에 넣기'}</button>
             </div>
           </div>`;
@@ -1264,6 +1265,7 @@
             if ((pet2.bonus || 0) <= 0) return;
             pet2.bonus = 0; Save.saveNow(); if (P.sfx) P.sfx.click(); toast(`${sp2.name} 성장 보정을 초기화했어요`); draw();
           } else if (act === 'ridelearn') {
+            if (sp2.ride === false) { if (P.sfx) P.sfx.deny(); toast(`🚫 ${sp2.name}은(는) 탑승할 수 없는 종이에요`); return; }
             const nr = D.RIDE_STAGES[pet2.ride]; if (!nr) return;
             const cost = Math.round(nr.cost * (g2.flags.doc_ride ? 0.7 : 1));
             if (pet2.lv < nr.lv || g2.stones < cost) { if (P.sfx) P.sfx.deny(); return; }
@@ -1635,25 +1637,174 @@
     });
   }
 
-  /* ---------------- 도감 ---------------- */
+  /* ---------------- 도감 (v4.2: 계열·속성 필터 + 검색 + 수집률 진행바 + 상세 모달) ---------------- */
+  function dexFamilyList() {
+    return Object.keys(D.FAMILIES).sort((a, b) => (D.FAMILIES[a].order || 0) - (D.FAMILIES[b].order || 0));
+  }
+  function attrBarHtml(attr, cls) {
+    const segs = [0, 1, 2, 3].map(i => { const n = attr[i] || 0; return n ? `<i class="${D.EL_ORDER[i]}" style="flex:${n}">${n >= 3 ? n : ''}</i>` : ''; }).join('');
+    return `<div class="${cls || 'pv-attrbar'}">${segs}</div>`;
+  }
+  function round2(n) { return Math.round(n * 100) / 100; }
+  function skillKindLabel(sk) {
+    if (!sk) return '';
+    if (sk.kind === 'heal') return '아군 전체 치유';
+    if (sk.kind === 'self_heal') return '자기 치유';
+    if (sk.kind === 'guard') return '방어 태세';
+    if (sk.kind === 'ally_guard') return '아군 수호';
+    if (sk.kind === 'multi') return `${sk.hits || 3}연타`;
+    return sk.aoe ? '전체 공격' : '단일 공격';
+  }
+  function spawnMapsOf(id) {
+    return D.MAP_ORDER.filter(m => m !== 'village' && (D.MAPS[m].pool || []).indexOf(id) >= 0);
+  }
   function openDex() {
     openSheet((sheet, h) => {
-      sheet.innerHTML = `<div class="sheet-head"><h3>📖 태초 도감</h3><button class="sheet-x" data-x>✕</button></div>
-        <div class="sheet-body">
-          <div class="dex-grid">${D.SPECIES_LIST.map(id => {
-            const sp = D.SPECIES[id], dx = P.G.dex[id] || { seen: 0, caught: 0, best: null };
-            const known = dx.seen > 0;
-            return `<div class="dex-card ${known ? '' : 'unknown'}">
-              ${dx.best ? `<span class="gb sm ${M.gradeClass(dx.best)} dx-caught">${dx.best}</span>` : ''}
-              ${spImgHtml(id)}
-              <b>${known ? sp.name : '???'}</b>
-              <div class="dx-sub">${elChip(sp.el)}${known ? sp.role : '미발견'}</div>
-              <div class="dx-sub" style="font-size:11px">목격 ${dx.seen} · 포획 ${dx.caught}</div>
-            </div>`;
-          }).join('')}</div>
+      let fam = 'all', el = 'all', q = '';
+      const famIds = dexFamilyList();
+      const total = D.SPECIES_LIST.length;
+      sheet.innerHTML = `<div class="sheet-head"><h3>📖 태초 도감 <span>수집 <b id="dex-got">0</b> / ${total}</span></h3><button class="sheet-x" data-x>✕</button></div>
+        <div class="sheet-body dex-body">
+          <div class="dex-progress">
+            <div class="dex-prog-meta"><span>수집 <b id="dex-got2">0</b> / ${total}</span><small id="dex-prog-sub"></small></div>
+            <div class="dex-prog-bar"><i id="dex-prog-fill" style="width:0%"></i></div>
+          </div>
+          <div class="dex-search-row">
+            <input class="dex-search" id="dex-search" type="search" placeholder="🔍 이름 · 계열 · 역할 · 기술 검색" autocomplete="off" enterkeyhint="search">
+            <button class="dex-clear" data-dexclear>초기화</button>
+          </div>
+          <div class="dex-chip-row" data-dexfams>${['all'].concat(famIds).map(f => `<button class="dex-chip ${f === 'all' ? 'on' : ''}" data-dexfam="${f}">${f === 'all' ? '📖 전체' : `${D.FAMILIES[f].icon} ${D.FAMILIES[f].name}`}</button>`).join('')}</div>
+          <div class="dex-chip-row" data-dexels><button class="dex-chip el on" data-dexel="all">전체</button>${D.EL_ORDER.map(e => `<button class="dex-chip el" data-dexel="${e}"><span class="el-chip sm ${e}">${D.ELS[e].name}</span></button>`).join('')}</div>
+          <div class="dex-count" id="dex-count"></div>
+          <div class="dex-grid" id="dex-grid"></div>
           <div class="elcyc"><span class="el-chip earth">지</span><i>▶</i><span class="el-chip water">수</span><i>▶</i><span class="el-chip fire">화</span><i>▶</i><span class="el-chip wind">풍</span><i>▶</i><span class="el-chip earth">지</span></div>
           <div class="hint-card">속성 상성(10칸 비율): <b>유리 ×1.35</b> · <b>불리 ×0.75</b> — 지 &gt; 수 &gt; 화 &gt; 풍 &gt; 지</div>
           <div class="hint-card">${D.MAP_ORDER.filter(r => r !== 'village').map(r => `<b>${D.MAPS[r].icon} ${D.MAPS[r].name}</b> (Lv.${D.MAPS[r].lv[0]}~${D.MAPS[r].lv[1]}) — ${D.MAPS[r].hint}`).join('<br>')}</div>
+        </div>`;
+      const gridEl = sheet.querySelector('#dex-grid');
+      const drawList = () => {
+        const g = P.G;
+        let got = 0, caught = 0;
+        D.SPECIES_LIST.forEach(id => { const dxx = g.dex[id]; if (dxx && dxx.seen > 0) got++; if (dxx && dxx.caught > 0) caught++; });
+        sheet.querySelector('#dex-got').textContent = got;
+        sheet.querySelector('#dex-got2').textContent = got;
+        sheet.querySelector('#dex-prog-sub').textContent = `목격 ${got}종 · 포획 ${caught}종 · 수집률 ${Math.round(got / total * 100)}%`;
+        sheet.querySelector('#dex-prog-fill').style.width = (got / total * 100).toFixed(1) + '%';
+        const ql = q.trim().toLowerCase();
+        const ids = D.SPECIES_LIST.filter(id => {
+          const sp = D.SPECIES[id];
+          if (fam !== 'all' && sp.family !== fam) return false;
+          if (el !== 'all') { const a = sp.attr || M.vecFromEl(sp.el); if (!a[D.EL_INDEX[el]]) return false; }
+          if (ql) {
+            const f = D.FAMILIES[sp.family] || D.FAMILIES.classic;
+            const hay = [sp.name, sp.role, sp.roleTag, f.name, sp.skill && sp.skill.name, M.vecString(sp.attr || M.vecFromEl(sp.el)), sp.el, D.ELS[sp.el].name].join(' ').toLowerCase();
+            if (hay.indexOf(ql) < 0) return false;
+          }
+          return true;
+        });
+        sheet.querySelector('#dex-count').textContent = `표시 ${ids.length}종 / 전체 ${total}종`;
+        gridEl.innerHTML = ids.map(id => {
+          const sp = D.SPECIES[id], dx = g.dex[id] || { seen: 0, caught: 0, best: null };
+          const known = dx.seen > 0;
+          const f = D.FAMILIES[sp.family] || D.FAMILIES.classic;
+          return `<button class="dex-card ${known ? '' : 'unknown'}" data-dex="${id}">
+            ${dx.best ? `<span class="gb sm ${M.gradeClass(dx.best)} dx-caught">${dx.best}</span>` : ''}
+            ${spImgHtml(id)}
+            <b>${known ? esc(sp.name) : '???'}</b>
+            <div class="dx-sub">${elChip(sp.el)}<span class="dx-fam">${f.icon} ${esc(f.name)}</span></div>
+            <div class="dx-sub">${known ? esc(sp.roleTag || '') : '미발견'}</div>
+            <div class="dx-sub" style="font-size:11px">목격 ${dx.seen} · 포획 ${dx.caught}</div>
+          </button>`;
+        }).join('') || '<div class="dc-empty dex-empty">조건에 맞는 펫이 없어요</div>';
+      };
+      const setChips = () => {
+        $$('[data-dexfam]', sheet).forEach(b => b.classList.toggle('on', b.dataset.dexfam === fam));
+        $$('[data-dexel]', sheet).forEach(b => b.classList.toggle('on', b.dataset.dexel === el));
+      };
+      sheet.querySelector('[data-x]').onclick = () => h.close();
+      $$('[data-dexfam]', sheet).forEach(b => b.onclick = () => { fam = b.dataset.dexfam; if (P.sfx) P.sfx.click(); setChips(); drawList(); });
+      $$('[data-dexel]', sheet).forEach(b => b.onclick = () => { el = b.dataset.dexel; if (P.sfx) P.sfx.click(); setChips(); drawList(); });
+      const inp = sheet.querySelector('#dex-search');
+      inp.addEventListener('input', () => { q = inp.value || ''; drawList(); });
+      sheet.querySelector('[data-dexclear]').onclick = () => { fam = 'all'; el = 'all'; q = ''; inp.value = ''; setChips(); drawList(); };
+      gridEl.addEventListener('click', e => { const b = e.target.closest('[data-dex]'); if (b) { if (P.sfx) P.sfx.click(); openDexDetail(b.dataset.dex); } });
+      drawList();
+    });
+  }
+  /* v4.2 도감 상세 모달 — 10칸 속성 · S급 초기치 · S급 성장률 · 고유 스킬 · 출현 지역/획득법 */
+  function openDexDetail(id) {
+    const sp = D.SPECIES[id]; if (!sp) return;
+    openSheet((sheet, h) => {
+      const g = P.G; const dx = (g && g.dex && g.dex[id]) || { seen: 0, caught: 0, best: null };
+      const fam = D.FAMILIES[sp.family] || D.FAMILIES.classic;
+      const attr = sp.attr || M.vecFromEl(sp.el);
+      const attrStr = M.vecString(attr);
+      const sRoll = { hp: 1.15, atk: 1.15, def: 1.15, spd: 1.15 };
+      const spRoll = { hp: 1.18, atk: 1.18, def: 1.18, spd: 1.18 };
+      const gS = M.growthCalc(id, sRoll, 1, 1), gSp = M.growthCalc(id, spRoll, 1, 1);
+      const sumGr = sp.gr.hp + sp.gr.atk + sp.gr.def + sp.gr.spd;
+      const evoAdd = sp.evoGrowth ? round2(sp.evoGrowth[0] + sp.evoGrowth[1]) : 0;
+      const spMax = round2(sumGr * 1.18 + evoAdd);
+      const sk = sp.skill || {};
+      const maps = spawnMapsOf(id);
+      const zone = sp.zone;
+      const acquireNote = sp.acquire || D.ACQUIRE_NOTES[id] || '';
+      const zoneHtml = zone
+        ? `<div class="ddx-zone-main"><b>📍 ${esc(zone.name)}</b> <span class="tag green">★ Lv.1 출현</span></div>
+           <div class="ddx-zone-sub">${D.MAPS[zone.map].icon} ${esc(D.MAPS[zone.map].name)} · 좌표 (${zone.x}, ${zone.y}) · 권장 Lv.${zone.lv} · <b>야생 포획</b> (펫 포획 모드 연동)</div>`
+        : `<div class="ddx-zone-main"><b>🎁 ${esc(acquireNote || '특수 획득')}</b></div>
+           <div class="ddx-zone-sub">야생 출현 구역 없음 — 진화·합성·보상 등 특수 획득</div>`;
+      const mapsHtml = maps.length ? `<div class="ddx-zone-sub">출현 사냥터: ${maps.map(m => `${D.MAPS[m].icon} ${esc(D.MAPS[m].name)} (Lv.${D.MAPS[m].lv[0]}~${D.MAPS[m].lv[1]})`).join(' · ')}</div>` : '';
+      const evoParts = [];
+      if (sp.evoFrom && D.SPECIES[sp.evoFrom]) evoParts.push(`진화 전: <b>${esc(D.SPECIES[sp.evoFrom].name)}</b>`);
+      if (sp.evoGrowth) evoParts.push(`진화 성장 보너스: Lv.30 +${sp.evoGrowth[0]} / Lv.60 +${sp.evoGrowth[1]} (합계 +${evoAdd})`);
+      if (sp.synthStage) evoParts.push(`합성 단계: <b>${sp.synthStage}단계</b>${sp.synthStage < 3 ? ` → 다음 ${sp.synthStage + 1}단계 합성` : ' (최종 단계)'}`);
+      const evoNote = sp.evoGrowth ? `Lv.60 S+ 총성장 <b>${spMax.toFixed(2)}</b>` : '';
+      sheet.innerHTML = `<div class="sheet-head"><h3>📖 도감 상세 <span>${esc(sp.name)}</span></h3><button class="sheet-x" data-x>✕</button></div>
+        <div class="sheet-body dex-detail">
+          <div class="ddx-hero">
+            <div class="ddx-art">${spImgHtml(id)}</div>
+            <div class="ddx-info">
+              <div class="ddx-name"><b>${esc(sp.name)}</b>${sp.rare ? '<span class="tag red">희귀</span>' : ''}</div>
+              <div class="ddx-badges">
+                <span class="tag">${fam.icon} ${esc(fam.name)}</span>
+                ${elChip(sp.el)} <span class="tag">${esc(sp.roleTag || '딜러')}</span>
+                ${sp.ride ? '<span class="tag green">🐎 탑승 가능</span>' : '<span class="tag">🚫 탑승 불가</span>'}
+                ${sp.boss ? '<span class="tag red">👑 보스</span>' : ''}
+              </div>
+              <div class="ddx-desc">${esc(sp.desc || '')}</div>
+              <div class="ddx-status">${dx.seen > 0 ? `목격 <b>${dx.seen}</b> · 포획 <b>${dx.caught}</b>${dx.best ? ` · 최고등급 ${gb(dx.best)}` : ''}` : '<span class="ddx-unseen">아직 만나지 못한 펫 — 첫 목격을 노려 보세요!</span>'}</div>
+            </div>
+          </div>
+          <div class="ddx-sec">
+            <div class="ddx-sec-h">🎨 10칸 속성 배분 <em>${attrStr}</em></div>
+            ${attrBarHtml(attr, 'pv-attrbar ddx-attrbar')}
+            <div class="ddx-elrow">${[0, 1, 2, 3].map(i => attr[i] ? `<span class="el-chip sm ${D.EL_ORDER[i]}">${D.ELS[D.EL_ORDER[i]].name} ${attr[i]}</span>` : '').join('')}</div>
+          </div>
+          <div class="ddx-sec">
+            <div class="ddx-sec-h">📊 S급 초기치 · S급 성장률</div>
+            <div class="ddx-table">
+              <div class="ddx-row head"><span>구분</span><span>내구력</span><span>공격력</span><span>방어력</span><span>순발력</span></div>
+              <div class="ddx-row"><span>S급 초기치</span><span>${sp.base.hp}</span><span>${sp.base.atk}</span><span>${sp.base.def}</span><span>${sp.base.spd}</span></div>
+              <div class="ddx-row"><span>S급 성장률</span><span>${gS.growth.hp.toFixed(2)}</span><span>${gS.growth.atk.toFixed(2)}</span><span>${gS.growth.def.toFixed(2)}</span><span>${gS.growth.spd.toFixed(2)}</span></div>
+              <div class="ddx-row"><span>S+ 성장률</span><span>${gSp.growth.hp.toFixed(2)}</span><span>${gSp.growth.atk.toFixed(2)}</span><span>${gSp.growth.def.toFixed(2)}</span><span>${gSp.growth.spd.toFixed(2)}</span></div>
+            </div>
+            <div class="ddx-sum">S급 총성장 <b>${gS.total.toFixed(2)}</b> · S+ 총성장 <b>${gSp.total.toFixed(2)}</b>${evoNote ? ` · ${evoNote}` : ''}</div>
+            <div class="ddx-note">초기치는 등급과 무관하게 고정! 성장률은 4계수 등급(S+ 1.18 · S 1.15 · A 1.00 · B 0.92 · C 0.84)에 따라 달라져요.</div>
+          </div>
+          <div class="ddx-sec">
+            <div class="ddx-sec-h">✨ 고유 스킬 <em>${esc(skillKindLabel(sk))}</em></div>
+            <div class="pv-skill">
+              <div class="sk-n">✨ ${esc(sk.name || '')}<span>MP ${sk.mp || 0}</span>${sk.el ? `<span class="el-chip sm ${sk.el}">${D.ELS[sk.el].name}</span>` : ''}</div>
+              <div class="sk-d">${esc(sk.desc || '')}</div>
+            </div>
+          </div>
+          <div class="ddx-sec">
+            <div class="ddx-sec-h">🗺 출현 지역 · 획득법</div>
+            <div class="ddx-zone">${zoneHtml}${mapsHtml}</div>
+          </div>
+          ${evoParts.length ? `<div class="ddx-sec"><div class="ddx-sec-h">🧬 진화 · 합성 정보</div><div class="ddx-zone">${evoParts.map(x => `<div class="ddx-zone-sub">${x}</div>`).join('')}</div></div>` : ''}
+          <div class="ddx-foot">등록 구분: ${sp.rare ? '희귀종' : '일반종'} · 도감 번호 #${String(D.SPECIES_LIST.indexOf(id) + 1).padStart(3, '0')} / ${D.SPECIES_LIST.length}</div>
         </div>`;
       sheet.querySelector('[data-x]').onclick = () => h.close();
     });
@@ -1737,7 +1888,12 @@
   function openWarp() {
     openSheet((sheet, h) => {
       sheet.classList.add('sheet-v4');
-      let tab = 'hunt', capFam = D.CAPTURE_FAMILIES[0];
+      let tab = 'hunt', capFam = D.CAPTURE_FAMILIES[0], capQ = '';
+      const applyCapSearch = () => {
+        const ql = (capQ || '').trim().toLowerCase(); let n = 0;
+        $$('.cap-card', sheet).forEach(c => { const hit = !ql || (c.dataset.q || '').indexOf(ql) >= 0; c.classList.toggle('hidden', !hit); if (hit) n++; });
+        const ce = sheet.querySelector('#cap-count'); if (ce) ce.textContent = n + '종';
+      };
       const draw = () => {
         const g = P.G;
         let content = '';
@@ -1753,12 +1909,22 @@
         } else if (tab === 'capture') {
           const sps = D.SPECIES_LIST.filter(id => D.SPECIES[id].family === capFam && D.SPECIES[id].zone);
           content = `<div class="capfam-row">${D.CAPTURE_FAMILIES.map(f => `<button class="capfam ${capFam === f ? 'on' : ''}" data-fam="${f}">${D.FAMILIES[f].icon} ${D.FAMILIES[f].name.replace('류', '')}</button>`).join('')}</div>
-            <div class="warp-grid">${sps.map(id => {
+            <div class="cap-tools">
+              <input class="cap-search" id="cap-search" type="search" placeholder="🔍 ${esc(D.FAMILIES[capFam].name)} 이름 · 역할 · 속성 검색" autocomplete="off" enterkeyhint="search" value="${esc(capQ)}">
+              <span class="cap-count" id="cap-count">${sps.length}종</span>
+            </div>
+            <div class="warp-grid cap-grid">${sps.map(id => {
               const sp = D.SPECIES[id]; const z = sp.zone; const ok = g.lv >= z.lv;
-              return `<button class="warp-card cap-card ${ok ? '' : 'locked'}" data-cap="${id}" data-lv="${z.lv}">
-                <b>${esc(sp.name)} <em>(${M.vecString(sp.attr || M.vecFromEl(sp.el))})</em></b>
-                <small>${esc(z.name)} (${z.x}, ${z.y})</small>
-                <small>조건 ${z.lv}레벨 · ★Lv.1 출현 ↑</small></button>`;
+              const at = sp.attr || M.vecFromEl(sp.el); const atStr = M.vecString(at);
+              const f = D.FAMILIES[sp.family] || D.FAMILIES.classic;
+              const hay = [sp.name, sp.role, sp.roleTag, f.name, atStr, z.name].join(' ').toLowerCase();
+              return `<button class="warp-card cap-card ${ok ? '' : 'locked'}" data-cap="${id}" data-lv="${z.lv}" data-q="${esc(hay)}">
+                <div class="capc-head"><b>${esc(sp.name)}</b><span class="cap-baby">★ Lv.1 출현</span></div>
+                ${attrBarHtml(at, 'pv-attrbar cap-attrbar')}
+                <div class="capc-tags">${elChip(sp.el)}<span class="tag">${esc(sp.roleTag || '딜러')}</span><em>${atStr}</em></div>
+                <small>📍 ${esc(z.name)} (${z.x}, ${z.y})</small>
+                <small class="capc-foot">조건 ${z.lv}레벨 · 권장 Lv.${z.lv} · ${ok ? '이동 가능' : '🔒 Lv.' + z.lv + ' 필요'}</small>
+              </button>`;
             }).join('')}</div>`;
         } else {
           /* v4.1: 환생 이동 탭 아래에 레이드 허브 입구 연동 */
@@ -1811,6 +1977,9 @@
           doSheetWarp(h, c.map, { x: c.at[0] * P.World.TILE, y: c.at[1] * P.World.TILE });
         });
         $$('[data-raidhub]', sheet).forEach(b => b.onclick = () => { h.close(); if (P.sfx) P.sfx.click(); openRaidHub(); });
+        const capInp = sheet.querySelector('#cap-search');
+        if (capInp) capInp.addEventListener('input', () => { capQ = capInp.value || ''; applyCapSearch(); });
+        if (tab === 'capture') applyCapSearch();
       };
       draw();
     });
@@ -2336,7 +2505,7 @@
     toast, openSheet, closeAllSheets, topSheet, confirmSheet, wipe, updateHud, hudTick,
     refreshTitle, renderSlots, openCreate, closeCreate, updateCreateUI, renderAttrUi, renderAttrPreview, startNewGame, enterField,
     fullHeal, openHealer, openShop, openStatus, openGear, openCraft, openKeeper, openPetDetail, openCaptureResult, growthBlockHtml,
-    openRebirth, doRebirth, rebirthRequirement, openQuests, openMail, openBots, openDex, openBigMap, drawBigMap, openWarp, openSettings, useLure,
+    openRebirth, doRebirth, rebirthRequirement, openQuests, openMail, openBots, openDex, openDexDetail, openBigMap, drawBigMap, openWarp, openSettings, useLure,
     openBattleSettings, openQuickMenu, closeQuickMenu, quickAction, openRebirthCalc, rbCalcRows, openQuestLine, toggleRidePet,
     openRaidHub, openRaidShop, movePetLocation, petLoc, openBattlePet, reallocateToPreset, resetAllocatedStats,
     classicSim, classicSimCharacter, distributeByWeight, rebirthPoints,
