@@ -756,3 +756,35 @@ body{color:#3b2a18}
 .act.back{background:linear-gradient(180deg,#7f6e55,#665744);border-color:#4d4033}
 .act.main{background:linear-gradient(180deg,#4f7a46,#3f6537)}
 .act.main small{color:#f6fbf0}
+
+/* ---- v2.3 터치 영역 44px 이상 보정 ---- */
+.btn.sm{min-height:44px}
+.hud-pill{height:44px}
+.bt-chip{min-height:44px;display:inline-flex;align-items:center}
+.sa-row .sa-btn{width:44px;height:44px}
+.slot-card .sl-go{min-height:44px}
+.slot-card .sl-del{width:44px;height:44px}
+.gear-card .gc-acts .btn{min-height:44px}
+.icon-btn{width:44px;height:44px}
+.switch{width:60px;height:36px}
+.switch::after{width:28px;height:28px;top:2.5px}
+.switch.on::after{transform:translateX(24px)}
+.at-row .at-btn{width:44px;height:44px}
+@media (max-width:430px){
+  .at-row .at-btn{width:44px;height:44px}
+  .at-pips i{width:12px;height:16px}
+  .at-row .at-name{width:72px}
+  .at-row{gap:5px}
+}
+
+/* ---- v2.4 생성 창 속성 줄 모바일 폭 맞춤 · 스위치 터치 44px ---- */
+.switch{width:64px;height:44px}
+.switch::after{width:34px;height:34px;top:4px;left:3px}
+.switch.on::after{transform:translateX(23px)}
+@media (max-width:430px){
+  .at-row{gap:4px}
+  .at-row .at-name{width:70px}
+  .at-row .at-num{width:22px}
+  .at-pips{gap:2px}
+  .at-pips i{width:10px;height:15px}
+}
