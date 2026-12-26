@@ -26,6 +26,12 @@
     hero_m: 'assets/hero_m.png', hero_f: 'assets/hero_f.png',
     pet_earth: 'assets/pet_earth.png', pet_water: 'assets/pet_water.png', pet_fire: 'assets/pet_fire.png',
     pet_wind: 'assets/pet_wind.png', pet_rex: 'assets/pet_rex.png', pet_brachio: 'assets/pet_brachio.png',
+    /* v4.3: 전 계열 오리지널 페트 일러스트 (assets/pets/*.png) */
+    fam_mammoth: 'assets/pets/fam_mammoth.png', fam_tiger: 'assets/pets/fam_tiger.png', fam_frog: 'assets/pets/fam_frog.png',
+    fam_golem: 'assets/pets/fam_golem.png', fam_beetle: 'assets/pets/fam_beetle.png', fam_wolf: 'assets/pets/fam_wolf.png', fam_fox: 'assets/pets/fam_fox.png',
+    fam_plesio: 'assets/pets/fam_plesio.png', fam_azure_dragon: 'assets/pets/fam_azure_dragon.png', fam_white_tiger: 'assets/pets/fam_white_tiger.png',
+    fam_vermilion_bird: 'assets/pets/fam_vermilion_bird.png', fam_black_tortoise: 'assets/pets/fam_black_tortoise.png', fam_ankylo: 'assets/pets/fam_ankylo.png',
+    fam_ptero: 'assets/pets/fam_ptero.png', fam_serpent: 'assets/pets/fam_serpent.png', fam_raptor: 'assets/pets/fam_raptor.png', fam_oh_earth: 'assets/pets/fam_oh_earth.png',
     bg_village: 'assets/bg_village.png', bg_field: 'assets/bg_field.png', bg_oasis: 'assets/bg_oasis.png',
     bg_canyon: 'assets/bg_canyon.png', bg_battle: 'assets/bg_battle.png',
     boss_mech_rex: 'assets/boss_mech_rex.png', boss_leviathan: 'assets/boss_leviathan.png'
@@ -57,7 +63,7 @@
   function heroImg(gender) { return gender === 'f' ? ASSETS.hero_f : ASSETS.hero_m; }
   function petImgKey(spId) {
     const sp = D.SPECIES[spId]; if (!sp) return 'pet_earth';
-    const m = /assets\/([\w-]+)\.png$/.exec(sp.img || '');
+    const m = /assets\/(?:pets\/)?([\w-]+)\.png$/.exec(sp.img || '');
     if (m && ASSET_LIST[m[1]]) return m[1];
     return 'pet_' + sp.el;
   }
@@ -1470,9 +1476,9 @@
   function drawWildEntity(w, now) {
     const img = spImg(w.sp); if (!img) return;
     const sp = D.SPECIES[w.sp];
-    const isLong = w.sp === 'brachio' || w.sp === 'leviathan';
+    const isLong = w.sp === 'brachio' || w.sp === 'leviathan' || (sp && (sp.family === 'longneck' || sp.family === 'sabang'));
     const h = w.boss ? 108 : (isLong ? 56 : 46);
-    const wd = h * ((img.naturalWidth || 400) / (img.naturalHeight || 480));
+    const wd = h * ((img.naturalWidth || img.width || 400) / (img.naturalHeight || img.height || 480));
     const hop = w.moving ? Math.abs(Math.sin(now * 0.011)) * 3 : Math.sin(now * 0.003 + (w.bob || w.x)) * 1.5 + 1.5;
     groundShadow(w.x, w.y, wd * .42, wd * .16);
     CX.save(); CX.translate(w.x, w.y - hop);
@@ -1509,7 +1515,7 @@
   }
   function drawPetAt(x, y, spId, face, h, hop, now) {
     const img = spImg(spId); if (!img) return;
-    const wd = h * ((img.naturalWidth || 400) / (img.naturalHeight || 480));
+    const wd = h * ((img.naturalWidth || img.width || 400) / (img.naturalHeight || img.height || 480));
     groundShadow(x, y, wd * .42, wd * .16);
     CX.save(); CX.translate(x, y - hop);
     if (face < 0) CX.scale(-1, 1);
@@ -1526,7 +1532,8 @@
   function ridingInfo() { return P.G ? M.mountBonus(P.G) : { tier: 0, pct: 0, pet: null }; }
   function drawFollower(now) {
     const ri = ridingInfo();
-    const lead = ri.pet || leadPet();
+    if (ri.pet) return;   /* v4.3: 탑승 중에는 탈것+주인공을 한 유닛(drawMountedAt)으로 그림 */
+    const lead = leadPet();
     if (!lead) return;
     const P0 = Player, F = P0.fol;
     const stg = M.evoStage(lead.lv);
@@ -1535,12 +1542,67 @@
     drawPetAt(F.x, F.y, lead.sp, F.face, baseH, hop, now);
     if (stg === 'ancient') { CX.globalAlpha = .5; CX.strokeStyle = '#c58bff'; CX.lineWidth = 2; ell(CX, F.x, F.y - 2, 26, 9); CX.stroke(); CX.globalAlpha = 1; }
   }
+  /* v4.3: 탑승 주인공 — 계열 체형별 좌석(RIDE_ART)에 안장·접촉 그림자와 함께 '앉아 타는' 연출
+     · 탈것은 주인공보다 크게, 주인공 다리 끝은 등 라인 안쪽으로 클립해 묻히게(sink)
+     · 이동 시 탈것 바운스/기울기 + 주인공은 살짝 늦게 따라오는 follow-through */
+  function drawMountedAt(x, y, face, spId, now, moving) {
+    const img = spImg(spId);
+    const hero = heroImg(P.G ? P.G.gender : 'm');
+    if (!img || !(img.naturalWidth || img.width) || !hero || !hero.naturalWidth) { drawHeroAt(x, y, face, now, { h: 64, hop: 0 }); return; }
+    const rp = D.rideArt(spId);
+    const ih = img.naturalHeight || img.height || 480, iw = img.naturalWidth || img.width || 400;
+    const mh = rp.mh, mw = mh * iw / ih;
+    const gait = now * 0.0105;
+    const hopM = moving ? Math.abs(Math.sin(gait)) * rp.bounce : 0;                    /* 통통한 이동 바운스 */
+    const breathe = 1 + Math.sin(now * 0.0028) * 0.012;                              /* 대기 호흡 */
+    const lean = moving ? Math.sin(gait) * rp.lean : Math.sin(now * 0.0022) * 0.006;  /* 미세 전방 기울임 */
+    const mountFlip = face > 0;                                                       /* 일러스트 기본 좌향 → 오른쪽 이동 시 반전 */
+    groundShadow(x, y, mw * 0.40, mw * 0.13);
+    CX.save();
+    CX.translate(x, y - hopM);
+    CX.rotate(face * lean);
+    /* ① 탈것 */
+    CX.save();
+    CX.scale(mountFlip ? -1 / breathe : 1 / breathe, breathe);
+    CX.drawImage(img, -mw / 2, -mh, mw, mh);
+    CX.restore();
+    /* ② 좌석 좌표 (탈것 그림 기준 비율 → 화면 좌표) */
+    const seatX = (mountFlip ? -1 : 1) * (rp.sx - 0.5) * mw;
+    const seatY = -mh + mh * rp.sy * breathe;
+    const heroH = rp.rh, visH = heroH * (1 - rp.sink);
+    const visW = visH * hero.naturalWidth / hero.naturalHeight;
+    const palH = visH, palW = visW;
+    /* ③ 엉덩이 아래 접촉 그림자(부드러운 타원) */
+    CX.fillStyle = 'rgba(30,18,6,.40)';
+    CX.beginPath(); CX.ellipse(seatX, seatY + 1, palW * 0.46, palH * 0.14, 0, 0, 6.283); CX.fill();
+    /* ④ 원시 안장 패드(가죽) — 주인공 엉덩이 폭에 맞춘 납작한 가죽 깔개 */
+    CX.fillStyle = '#7a4c26'; CX.strokeStyle = '#402410'; CX.lineWidth = 1.5;
+    CX.beginPath(); CX.ellipse(seatX, seatY, palW * 0.46, palH * 0.125, 0, 0, 6.283); CX.fill(); CX.stroke();
+    CX.fillStyle = '#96633a';
+    CX.beginPath(); CX.ellipse(seatX, seatY - palH * 0.015, palW * 0.34, palH * 0.075, 0, 0, 6.283); CX.fill();
+    /* ⑤ 주인공 — 다리 끝(sink)은 등 안쪽으로 잘려 들어가 앉은 모양, 바운스는 살짝 늦게(follow-through) */
+    const lag = moving ? Math.sin(gait - 0.55) * rp.bounce * 0.42 : Math.sin(now * 0.0028 - 0.7) * 0.9;
+    CX.save();
+    CX.beginPath(); CX.rect(seatX - visW, seatY - visH - 6, visW * 2, visH + 7.5); CX.clip();
+    CX.translate(seatX, seatY + lag * 0.5);
+    if (face < 0) CX.scale(-1, 1);
+    CX.drawImage(hero, -visW / 2, -visH + visH * 0.06, visW, visH);
+    CX.restore();
+    /* ⑥ 안장 앞 가죽 띠 + 버클 (다리 끝을 덮어 '묻힌' 느낌) */
+    CX.strokeStyle = '#3d2210'; CX.lineWidth = 3.0; CX.lineCap = 'round';
+    CX.beginPath(); CX.ellipse(seatX, seatY, palW * 0.46, palH * 0.125, 0, 0.12, Math.PI - 0.12); CX.stroke();
+    CX.strokeStyle = '#a9703f'; CX.lineWidth = 1.3;
+    CX.beginPath(); CX.ellipse(seatX, seatY - 0.7, palW * 0.44, palH * 0.108, 0, 0.22, Math.PI - 0.22); CX.stroke();
+    CX.fillStyle = '#ecc46c'; CX.strokeStyle = '#6a4416'; CX.lineWidth = 1.1;
+    CX.beginPath(); CX.arc(seatX, seatY + palH * 0.07, Math.max(2.0, palH * 0.048), 0, 6.283); CX.fill(); CX.stroke();
+    CX.restore();
+  }
   function drawPlayerSprite(now) {
     const P0 = Player;
     const ri = ridingInfo();
+    if (ri.pet) { drawMountedAt(P0.x, P0.y, P0.face, ri.pet.sp, now, P0.moving); return; }
     const hop = P0.moving ? Math.abs(Math.sin(now * 0.012)) * 3.2 : 0;
-    if (ri.pet) drawHeroAt(P0.x, P0.y, P0.face, now, { h: 56, hop: hop + 22 });
-    else drawHeroAt(P0.x, P0.y, P0.face, now, { h: 64, hop });
+    drawHeroAt(P0.x, P0.y, P0.face, now, { h: 64, hop });
   }
 
   /* ---------------- 메인 렌더 ---------------- */
@@ -1787,6 +1849,15 @@
       }
     }
     if (movedDist > 0.4) { P0.stepTimer += movedDist; if (P0.stepTimer > 26) { P0.stepTimer = 0; if (P.sfx) P.sfx.step(); } }
+    /* v4.3: 탑승 이동 시 탈것 발밑 먼지 파티클 */
+    if (ri.pet && movedDist > 0.1) {
+      const rpD = D.rideArt(ri.pet.sp);
+      P0.dustT = (P0.dustT || 0) + movedDist * (rpD.dust || 0.8);
+      if (P0.dustT > 13) {
+        P0.dustT = 0;
+        for (let i = 0; i < 2; i++) spawnPart(P0.x - P0.face * 9 + rand(-8, 8), P0.y - 2 + rand(-2, 2), -P0.face * rand(10, 26), -rand(4, 14), rand(0.28, 0.55), 'rgba(228,206,160,.32)', rand(1.8, 3.4), 20);
+      }
+    }
 
     // 로밍 야생/보스 접촉
     if (P0.grace <= 0 && !(P.BT && P.BT.active)) {

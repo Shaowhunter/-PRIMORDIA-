@@ -8,6 +8,22 @@
 - 100% 오리지널 IP: 모든 명칭·아트·스토리·코드는 이 프로젝트의 자체 창작물입니다. (특정 상용 게임의 이름·캐릭터·맵·스프라이트·음원·코드를 사용하지 않습니다.)
 - 외부 라이브러리 0개: 순수 HTML + CSS + Vanilla JS(클래식 스크립트)로 동작하며, 효과음은 WebAudio로 실시간 합성합니다.
 
+## 🎨 v4.3 — 전 계열 귀여운 오리지널 펫 일러스트 17종 + 탑승 모습·모션 전면 개편
+
+- **🖼 계열별 전용 페트 일러스트 `assets/pets/*.png` 17종** (승인 시안 3 + 신규 14 · 흰 배경 제거 RGBA · 최대 400px 최적화 · 총 약 4.1MB)
+  - 승인 시안: `fam_mammoth`(만모류) · `fam_tiger`(맹수류·호랑이류) · `fam_frog`(양서류)
+  - 신규: `fam_golem`(거신류) · `fam_beetle`(갑충류) · `fam_wolf`/`fam_fox`(사족류 늑대/여우) · `fam_plesio`(장경룡류) · `fam_azure_dragon`/`fam_white_tiger`/`fam_vermilion_bird`/`fam_black_tortoise`(사방신수 청룡·백호·주작·현무) · `fam_ankylo`(갑각류) · `fam_ptero`(익룡류) · `fam_serpent`(수룡류) · `fam_raptor`(랩터류) · `fam_oh_earth`(오형제)
+  - 83종 중 70종을 계열 전용 아트 + 종별 tint로 연결(기존 36종 ID·이름·스탯·스킬·성장률 100% 보존 · 클래식 스타터 6종·레이드 보스 2종은 기존 아트 유지) → 총 25종 아트로 종별 구분
+  - 전투 아군 펫: 클래식 스타터(4속성)는 기존 뒷모습 유지, 신규 계열은 전용 일러스트(좌향 3/4)로 안전 표시
+- **🐎 탑승 모습 — "등 위에 앉아 타는" 연출 (`RIDE_ART` 계열별 좌석)**
+  - 계열별 `mh`(탈것 72~92px) · `rh`(라이더 40~46px) · 좌석 `sx/sy` · `sink 0.26` · `bounce/lean/dust` — 탈것이 주인공보다 1.7~2.1배 크게
+  - 오픈필드(`world.js` `drawMountedAt`): 등 좌석에 가죽 안장 패드 + 엉덩이 아래 접촉 그림자 + 앞 가죽 띠·버클, 주인공 다리 끝을 등 안쪽으로 클립(sink) · 이동 시 묵직한 바운스·미세 기울기·발밑 먼지 파티클·대기 호흡 · 주인공은 살짝 늦게 따라오는 follow-through · 좌우 방향 전환 시 주인공·탈것 동일 기준 반전
+  - 전투(`battle.js` + `main.css`): 탑승 계열 전용 일러스트 · 안장 패드/앞 띠/접촉 그림자 · 라이더 clip-path sink · 탈것 호흡 + 라이더 지연 바운스 · 공격 돌진 시 기울기·착지 들썩(`mland`)·피격 흔들림 · 그림자도 탈것 실루엣으로 연동 · 낙마 시 주인공 단독 스프라이트 복귀
+  - 상태창·인벤토리 탑승 미리보기도 같은 좌석 변수(`.ride-stage`)로 앉아 타는 모습 통일
+- 검증: `primordia_check/v43_art_check.py` **30 PASS / 0 FAIL** (PC 1280×720 + 모바일 390×844) · 회귀 `v42_dex_check` 81/81 · `v421_freeze_check` 19/19 · `v422_autoheal_check` 43/43 · `v41_check` 123/123 · `v40_check` 145/145 · `e2e_v3` 117/117 · 스크린샷 `/workspace/primordia_v43_check/` (01-family-collage · 02-dex-grid-new-art · 03-battle-new-pets · 04-mount-field · 05-mount-battle)
+
+---
+
 ## 🔧 v4.2.3 — 기본설정 `기력량 %` 전투 중 자동 회복 연결 + 펫 우리·계정창고 100칸 · 장비 가방 90칸 확장
 
 - **💧 전투설정 → 기본설정 → 기력설정 `기력량 %` (`mpRecover` / `mpRecoverPct`) 연결 (`src/battle.js`)** — 그동안 UI만 있고 실행 코드가 없던 기본설정의 마지막 미연결 옵션
@@ -166,6 +182,7 @@ primordia-age/
 ├── index.html          # 화면 골격 (HUD·타이틀·생성·전투·시트·토스트)
 ├── styles/main.css     # 전체 UI 테마 (모바일 390×844 ↔ PC 1280×720 반응형)
 ├── assets/             # 오리지널 아트 24장 (주인공 2 · 공룡 6 · 레이드 보스 2 · 배경 5 · v3 전투 바닥 3 · 아군 뒷모습 6) — 2000년대 클래식 도트
+├── assets/pets/        # v4.3 계열별 페트 일러스트 17종 (만모·맹수·양서·거신·갑충·사족·장경룡·사방신수·갑각·익룡·수룡·랩터·오형제) — 흰 배경 제거 RGBA
 └── src/
     ├── data.js         # 종족·속성·스킬·장비·정령 주술·맵·상점·레시피·사냥봇·의뢰 데이터
     ├── math.js         # 10칸 속성 상성식 · 성장률 S+~C · 스탯 · 다굴 · 충성도 · 환생/합성 공식
@@ -184,7 +201,7 @@ primordia-age/
 
 ## 테스트
 
-Playwright E2E 검증 스크립트(PC 1280×720 + 모바일 390×844): `primordia_check/e2e.py` · v3 클래식 전투·제자리 자동사냥 포함 `primordia_check/e2e_v3.py` (스크린샷 `primordia_v3_classic_check/`) · v4.0 `primordia_check/v40_check.py` · v4.1 `primordia_check/v41_check.py` (스크린샷 `primordia_v41_check/`) · v4.2 `primordia_check/v42_dex_check.py` (스크린샷 `primordia_v42_check/`) · v4.2.1 `primordia_check/v421_freeze_check.py` (스크린샷 `primordia_v421_check/`) · v4.2.2 `primordia_check/v422_autoheal_check.py` (스크린샷 `primordia_v422_check/`)
+Playwright E2E 검증 스크립트(PC 1280×720 + 모바일 390×844): `primordia_check/e2e.py` · v3 클래식 전투·제자리 자동사냥 포함 `primordia_check/e2e_v3.py` (스크린샷 `primordia_v3_classic_check/`) · v4.0 `primordia_check/v40_check.py` · v4.1 `primordia_check/v41_check.py` (스크린샷 `primordia_v41_check/`) · v4.2 `primordia_check/v42_dex_check.py` (스크린샷 `primordia_v42_check/`) · v4.2.1 `primordia_check/v421_freeze_check.py` (스크린샷 `primordia_v421_check/`) · v4.2.2 `primordia_check/v422_autoheal_check.py` (스크린샷 `primordia_v422_check/`) · v4.3 `primordia_check/v43_art_check.py` (스크린샷 `primordia_v43_check/`)
 
 ### 면책
 본 게임은 개인 프로젝트로 제작된 오리지널 창작물이며, 실제 상용 게임과는 아무런 관련이 없습니다.

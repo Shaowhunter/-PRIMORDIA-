@@ -27,6 +27,12 @@
 
   /* v3 클래식 2000년대 전투: 아군 뒷모습 스프라이트 · 전투 바닥 매핑 */
   const BACK_PET = { earth: 'assets/back_pet_earth.png', water: 'assets/back_pet_water.png', fire: 'assets/back_pet_fire.png', wind: 'assets/back_pet_wind.png' };
+  /* v4.3: 아군 펫 스프라이트 — 클래식 스타터(4속성)는 기존 뒷모습 유지, 신규 계열은 전용 일러스트(좌향 3/4)를 그대로 사용 */
+  function allyPetSprite(sp) {
+    if (!sp) return { img: 'assets/pet_earth.png', tint: null };
+    if (sp.family === 'classic' && BACK_PET[sp.el]) return { img: BACK_PET[sp.el], tint: sp.tint || null };
+    return { img: sp.img, tint: sp.tint || null };
+  }
   const BACK_BOT = { bot_complete: 'assets/back_hero_m.png', bot_speed: 'assets/back_hero_f.png', bot_heal: 'assets/back_hero_f.png', bot_tank: 'assets/back_hero_m.png' };
   const FLOOR_BG = { village: 'assets/bg_battle_field.png', meadow: 'assets/bg_battle_field.png', cave1: 'assets/bg_battle_cave.png', cave2: 'assets/bg_battle_cave.png', crystal: 'assets/bg_battle_cave.png', raid: 'assets/bg_battle_lava.png' };
 
@@ -271,7 +277,7 @@
         const sp = D.SPECIES[pet.sp]; const st = M.petStats(pet);
         let hp = clamp(pet.hp, 0, st.maxHp); if (hp <= 0) hp = Math.max(1, Math.round(st.maxHp * 0.3));
         BT.allies.push({
-          uid: pet.id, side: 'ally', kind: 'pet', name: sp.name, img: BACK_PET[sp.el] || sp.img, emoji: null, tint: sp.tint || null,
+          uid: pet.id, side: 'ally', kind: 'pet', name: sp.name, img: allyPetSprite(sp).img, emoji: null, tint: allyPetSprite(sp).tint,
           attr: M.spAttr(pet.sp), el: sp.el, lv: pet.lv, maxHp: st.maxHp, hp, maxMp: st.maxMp, mp: clamp(pet.mp, 0, st.maxMp),
           atk: st.atk, def: st.def, spd: st.spd, buff: 0, guard: false, pet, spId: pet.sp, skill: sp.skill,
           extraSkills: M.normExtraSkills(pet.extraSkills),
@@ -350,15 +356,22 @@
       el.dataset.uid = u.uid;
       el.style.left = pp.x + 'px'; el.style.top = pp.y + 'px';
       el.style.setProperty('--zy', String(Math.round(pp.y)));
+      /* v4.3: 탑승 유닛 그림자는 주인공이 아닌 탈것 실루엣으로 연동 */
+      const shImg = (u.isHero && u.mounted && u.mount) ? ((D.SPECIES[u.mount.spId] || {}).img || u.img) : u.img;
       const sh = u.emoji
         ? `<div class="u-sh"><i class="u-shblob"></i></div>`
-        : `<div class="u-sh"><img src="${u.img}" alt=""></div>`;
+        : `<div class="u-sh"><img src="${shImg}" alt=""></div>`;
       let art;
       if (u.emoji) art = `<div class="u-emoji">${u.emoji}</div>`;
       else if (u.isHero && u.mounted && u.mount) {
-        const mEl = D.ELS[u.mount.el] ? u.mount.el : 'earth';
-        const mImg = BACK_PET[mEl] || 'assets/back_pet_earth.png';
-        art = `<div class="u-mount-wrap"><img class="u-mount-img" src="${mImg}" alt=""><img class="u-img mount-rider ${u.tint ? 'tinted' : ''}" src="${u.img}" alt=""></div>`;
+        /* v4.3: 탑승 계열 전용 일러스트 + 계열별 좌석(안장)·접촉 그림자·라이더 클립 */
+        const mSp = D.SPECIES[u.mount.spId] || {};
+        const rp = D.rideArt(u.mount.spId);
+        const mImg = mSp.img || BACK_PET[u.mount.el] || 'assets/back_pet_earth.png';
+        const mTint = mSp.tint || 'none';
+        const wrapStyle = `--rmh:${rp.mh}px;--rrh:${rp.rh}px;--sx:${(rp.sx * 100).toFixed(1)}%;--sy:${(rp.sy * 100).toFixed(1)}%;--sink:${rp.sink}`;
+        el.style.setProperty('--rideTop', Math.max(0, Math.ceil(rp.rh * (1 - rp.sink) - rp.mh * rp.sy) + 3) + 'px');
+        art = `<div class="u-mount-wrap" style="${wrapStyle}"><img class="u-mount-img ${mSp.tint ? 'tinted' : ''}" src="${mImg}" style="--tint:${mTint}" alt=""><i class="u-seat-sh"></i><i class="u-saddle"></i><img class="u-img mount-rider ${u.tint ? 'tinted' : ''}" src="${u.img}" alt=""><i class="u-saddle-front"></i></div>`;
       } else {
         art = `<img class="u-img ${u.tint ? 'tinted' : ''}" src="${u.img}" alt="" ${u.tint ? `style="--tint:${u.tint}"` : ''}>`;
       }
@@ -975,6 +988,11 @@
       if (ret) { try { ret.cancel(); } catch (e) {} }
       const b2 = bodyOf(u); if (b2) b2.style.transform = '';
       u.el$.classList.remove('dashing', 'acting');
+      /* v4.3: 탑승 유닛 — 공격 돌진 후 착지 바운스(들썩) 연출 */
+      if (u.isHero && u.mounted && u.el$) {
+        u.el$.classList.remove('mland'); void u.el$.offsetWidth; u.el$.classList.add('mland');
+        setTimeout(() => { if (u.el$) u.el$.classList.remove('mland'); }, Math.max(120, 280 / BT.speed));
+      }
     }
   }
   function floatNum(u, text, cls, tag, opts) {
@@ -1050,7 +1068,12 @@
       floatNum(target, '-' + share, 'weak', `🛡 탑승 분산 ${m.name}`);
       if (m.hp <= 0) {
         P.G.riding = null; target.mount = null; target.mounted = false;
-        if (target.el$) target.el$.classList.remove('mounted');
+        if (target.el$) {
+          target.el$.classList.remove('mounted', 'mland', 'dashing');
+          /* v4.3: 낙마 시 탈것·안장 아트를 걷어내고 주인공 단독 스프라이트로 복귀 */
+          const mw = target.el$.querySelector('.u-mount-wrap');
+          if (mw) mw.outerHTML = `<img class="u-img" src="${target.img}" alt="">`;
+        }
         if (P.UI) P.UI.toast(`💥 ${m.name}이(가) 쓰러져 낙마했어요!`);
         m.pet.loyalty = Math.max(0, (m.pet.loyalty || 0) - 10);
       }

@@ -89,6 +89,15 @@
     const sp = D.SPECIES[spId];
     return `<img class="${cls || ''} ${sp.tint ? 'tinted' : ''}" src="${sp.img}" alt="" ${sp.tint ? `style="--tint:${sp.tint}"` : ''}>`;
   }
+  /* v4.3: 탑승 미리보기(상태창·인벤토리) — 필드/전투와 같은 좌석(RIDE_ART) 변수로 '앉아 타는' 연출 */
+  function rideSeatVars(spId, k) {
+    const rp = D.rideArt(spId), s = k || 1;
+    return `--rmh:${Math.round(rp.mh * s)}px;--rrh:${Math.round(rp.rh * s)}px;--sx:${(rp.sx * 100).toFixed(1)}%;--sy:${(rp.sy * 100).toFixed(1)}%;--sink:${rp.sink}`;
+  }
+  function rideStageHtml(spId, heroSrc, k, legacyPet, legacyHero) {
+    const sp = D.SPECIES[spId]; if (!sp) return '';
+    return `<div class="ride-stage" style="${rideSeatVars(spId, k)}"><img class="ride-pet${legacyPet ? ' ' + legacyPet : ''} ${sp.tint ? 'tinted' : ''}" src="${sp.img}" style="--tint:${sp.tint || 'none'}" alt=""><i class="ride-sh"></i><i class="ride-saddle"></i><img class="ride-hero${legacyHero ? ' ' + legacyHero : ''}" src="${heroSrc}" alt=""><i class="ride-front"></i></div>`;
+  }
   function matChip(mat, grade, n) {
     return `<span class="need-chip">${D.MATS[mat].icon} ${D.MATS[mat].name} ${grade}등급${n ? ' ×' + n : ''}</span>`;
   }
@@ -475,7 +484,7 @@
           return `<div class="elg-row ${el}"><span class="elg-n">${e.name}속성</span><div class="elg-bar"><i style="width:${g.attr[i] * 10}%"></i></div><b>${g.attr[i]}</b></div>`;
         }).join('');
         const rideArt = ridePet
-          ? `<div class="cs-ride"><img class="cs-ride-pet ${D.SPECIES[ridePet.sp].tint ? 'tinted' : ''}" src="${D.SPECIES[ridePet.sp].img}" style="--tint:${D.SPECIES[ridePet.sp].tint || 'none'}" alt=""><img class="cs-ride-hero" src="${g.gender === 'f' ? 'assets/hero_f.png' : 'assets/hero_m.png'}" alt=""><i class="cs-shadow"></i></div><div class="cs-ride-name">🐎 ${D.SPECIES[ridePet.sp].name} · 탑승 Lv.${ridePet.ride}</div>`
+          ? `<div class="cs-ride">${rideStageHtml(ridePet.sp, g.gender === 'f' ? 'assets/hero_f.png' : 'assets/hero_m.png', 1.18, 'cs-ride-pet', 'cs-ride-hero')}<i class="cs-shadow"></i></div><div class="cs-ride-name">🐎 ${D.SPECIES[ridePet.sp].name} · 탑승 Lv.${ridePet.ride}</div>`
           : `<div class="cs-ride none"><img class="cs-ride-hero" src="${g.gender === 'f' ? 'assets/hero_f.png' : 'assets/hero_m.png'}" alt=""><i class="cs-shadow"></i></div><div class="cs-ride-name muted">탑승 펫 없음 — 페트정보 탑승 탭에서 1탭 탑승</div>`;
         let right = '';
         if (stab === 'status') {
@@ -700,7 +709,7 @@
                 <div class="inv-slots">${slotHtml}</div>
                 <div class="inv-ride">
                   ${ridePet
-                    ? `<div class="inv-ride-art"><img class="pet ${D.SPECIES[ridePet.sp].tint ? 'tinted' : ''}" src="${D.SPECIES[ridePet.sp].img}" style="--tint:${D.SPECIES[ridePet.sp].tint || 'none'}" alt=""><img class="hero" src="${g.gender === 'f' ? 'assets/hero_f.png' : 'assets/hero_m.png'}" alt=""><i class="inv-shadow"></i></div><div class="inv-ride-cap">🐎 ${D.SPECIES[ridePet.sp].name} 탑승 중 · Lv.${ridePet.ride}</div>`
+                    ? `<div class="inv-ride-art">${rideStageHtml(ridePet.sp, g.gender === 'f' ? 'assets/hero_f.png' : 'assets/hero_m.png', 1.0, 'pet', 'hero')}<i class="inv-shadow"></i></div><div class="inv-ride-cap">🐎 ${D.SPECIES[ridePet.sp].name} 탑승 중 · Lv.${ridePet.ride}</div>`
                     : `<div class="inv-ride-art"><img class="hero" src="${g.gender === 'f' ? 'assets/hero_f.png' : 'assets/hero_m.png'}" alt=""><i class="inv-shadow"></i></div><div class="inv-ride-cap muted">🐎 탑승 펫 없음</div>`}
                 </div>
                 <div class="inv-cur">

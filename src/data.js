@@ -809,6 +809,174 @@
   };
   Object.keys(SPECIES_V42).forEach(id => { SPECIES_V42[id].id = id; SPECIES[id] = SPECIES_V42[id]; });
 
+  /* =====================================================================
+     v4.3 — 전 계열 귀여운 오리지널 페트 일러스트 (assets/pets/*.png · 17종) + 종별 차별화 tint
+     · 기존 36종 ID·이름·스탯·스킬·성장률·출현 100% 보존, img·tint만 계열 전용 아트로 교체.
+     · 계열마다 완전히 다른 실루엣: 만모(맘모스)·맹수(호랑이)·양서(개구리)·거신(바위골렘)·
+       갑충(딱정벌레)·사족(늑대/여우)·장경룡(플레시오)·사방신수(청룡·백호·주작·현무)·
+       갑각(안킬로)·익룡(프테라)·수룡·랩터·오형제 전용 일러스트.
+     ===================================================================== */
+  const PET_ART = {
+    fam_mammoth: 'assets/pets/fam_mammoth.png', fam_tiger: 'assets/pets/fam_tiger.png', fam_frog: 'assets/pets/fam_frog.png',
+    fam_golem: 'assets/pets/fam_golem.png', fam_beetle: 'assets/pets/fam_beetle.png', fam_wolf: 'assets/pets/fam_wolf.png', fam_fox: 'assets/pets/fam_fox.png',
+    fam_plesio: 'assets/pets/fam_plesio.png', fam_azure_dragon: 'assets/pets/fam_azure_dragon.png', fam_white_tiger: 'assets/pets/fam_white_tiger.png',
+    fam_vermilion_bird: 'assets/pets/fam_vermilion_bird.png', fam_black_tortoise: 'assets/pets/fam_black_tortoise.png', fam_ankylo: 'assets/pets/fam_ankylo.png',
+    fam_ptero: 'assets/pets/fam_ptero.png', fam_serpent: 'assets/pets/fam_serpent.png', fam_raptor: 'assets/pets/fam_raptor.png', fam_oh_earth: 'assets/pets/fam_oh_earth.png'
+  };
+  /* [아트키, tint] — tint는 기존 CSS filter:var(--tint) / 캔버스 ctx.filter 공용 */
+  const V43_ART = {
+    /* ---- 오형제류 (13) — 아기 바위 전사 공통 아트 + 속성·진화·합성별 색감 ---- */
+    oh_earth: ['fam_oh_earth', null],
+    oh_fire: ['fam_oh_earth', 'hue-rotate(-18deg) saturate(1.55) brightness(1.02)'],
+    oh_water3fire7: ['fam_oh_earth', 'hue-rotate(150deg) saturate(.95) brightness(1.06)'],
+    oh_fire5wind5: ['fam_oh_earth', 'hue-rotate(35deg) saturate(1.4) brightness(1.06)'],
+    oh_fire2wind8: ['fam_oh_earth', 'hue-rotate(80deg) saturate(1.25) brightness(1.03)'],
+    oh_earth_evo: ['fam_oh_earth', 'saturate(1.25) brightness(.94) contrast(1.1) drop-shadow(0 0 4px rgba(255,205,120,.6))'],
+    oh_fire_evo: ['fam_oh_earth', 'hue-rotate(-18deg) saturate(1.7) brightness(.98) contrast(1.06) drop-shadow(0 0 5px rgba(255,130,60,.7))'],
+    oh_steam_evo: ['fam_oh_earth', 'hue-rotate(155deg) saturate(.95) brightness(1.1) drop-shadow(0 0 5px rgba(190,235,255,.7))'],
+    oh_cyclone_evo: ['fam_oh_earth', 'hue-rotate(30deg) saturate(1.45) brightness(1.04) drop-shadow(0 0 5px rgba(255,225,130,.65))'],
+    oh_storm_evo: ['fam_oh_earth', 'hue-rotate(90deg) saturate(1.3) brightness(1.03) drop-shadow(0 0 5px rgba(150,235,200,.65))'],
+    oh_synth1: ['fam_oh_earth', 'hue-rotate(-10deg) saturate(.85) brightness(1.14) contrast(1.06) drop-shadow(0 0 5px rgba(255,215,140,.7))'],
+    oh_synth2: ['fam_oh_earth', 'hue-rotate(-20deg) saturate(1.2) brightness(1.12) contrast(1.08) drop-shadow(0 0 6px rgba(255,190,90,.8))'],
+    oh_synth3: ['fam_oh_earth', 'saturate(.55) brightness(1.3) contrast(1.04) drop-shadow(0 0 8px rgba(255,230,160,.95))'],
+
+    /* ---- 갑각류 (2) — 귀여운 안킬로사우루스 ---- */
+    crab_rock: ['fam_ankylo', null],
+    crab_lava: ['fam_ankylo', 'hue-rotate(-30deg) saturate(1.55) brightness(.95)'],
+
+    /* ---- 랩터류 (2) — 귀여운 깃털 랩터 ---- */
+    raptor_gale: ['fam_raptor', 'hue-rotate(95deg) saturate(1.05) brightness(1.03)'],
+    raptor_ember: ['fam_raptor', null],
+
+    /* ---- 익룡류 (2) — 아기 프테라노돈 ---- */
+    ptero_storm: ['fam_ptero', null],
+    ptero_night: ['fam_ptero', 'hue-rotate(75deg) saturate(.85) brightness(.62) contrast(1.12)'],
+
+    /* ---- 수룡류 (2) — 아기 물수룡 ---- */
+    serp_tide: ['fam_serpent', null],
+    serp_frost: ['fam_serpent', 'hue-rotate(35deg) saturate(.5) brightness(1.18)'],
+
+    /* ---- 호랑이류 (2) — 불호랑·황혼호랑 ---- */
+    tiger_flame: ['fam_tiger', 'hue-rotate(-22deg) saturate(1.4) brightness(.98)'],
+    tiger_dusk: ['fam_tiger', 'hue-rotate(245deg) saturate(.55) brightness(.78) contrast(1.08)'],
+
+    /* ---- 4대 수호짐승 (4) — 청룡·백호·주작·현무 ---- */
+    guard_azure: ['fam_azure_dragon', null],
+    guard_white: ['fam_white_tiger', null],
+    guard_red: ['fam_vermilion_bird', null],
+    guard_black: ['fam_black_tortoise', null],
+
+    /* ---- 6환생 수호공룡 (4) — 하늘의 창룡 아트 + 속성별 색감 ---- */
+    aegis_terra: ['fam_azure_dragon', 'hue-rotate(-145deg) saturate(.95) brightness(1.06)'],
+    aegis_pyro: ['fam_azure_dragon', 'hue-rotate(170deg) saturate(1.75) brightness(.98) contrast(1.04) drop-shadow(0 0 5px rgba(255,120,60,.65))'],
+    aegis_tide: ['fam_azure_dragon', 'saturate(1.1) brightness(1.05)'],
+    aegis_gale: ['fam_azure_dragon', 'hue-rotate(-55deg) saturate(1.05) brightness(1.06)'],
+
+    /* ---- 만모류 (5) — 승인 시안 맘모스 ---- */
+    mam_grass: ['fam_mammoth', null],
+    mam_tide: ['fam_mammoth', 'hue-rotate(140deg) saturate(1.05) brightness(1.04)'],
+    mam_ember: ['fam_mammoth', 'hue-rotate(-40deg) saturate(1.45) brightness(1.0)'],
+    mam_gale: ['fam_mammoth', 'hue-rotate(80deg) saturate(1.1) brightness(1.04)'],
+    mam_prime: ['fam_mammoth', 'saturate(.6) brightness(.84) contrast(1.12)'],
+
+    /* ---- 거신류 (4) — 귀여운 바위·이끼 골렘 ---- */
+    gor_brass: ['fam_golem', 'sepia(.35) saturate(.9) brightness(1.02)'],
+    gor_lava: ['fam_golem', 'hue-rotate(-30deg) saturate(1.7) brightness(.92) contrast(1.05)'],
+    gor_steel: ['fam_golem', 'saturate(.35) brightness(1.06) contrast(1.12)'],
+    gor_abyss: ['fam_golem', 'hue-rotate(185deg) saturate(.85) brightness(.95)'],
+
+    /* ---- 맹수류 (6) — 승인 시안 아기 호랑이 ---- */
+    saber_grass: ['fam_tiger', 'hue-rotate(65deg) saturate(1.05) brightness(.98)'],
+    saber_tide: ['fam_tiger', 'hue-rotate(170deg) saturate(.95) brightness(1.02)'],
+    saber_flame: ['fam_tiger', 'hue-rotate(-25deg) saturate(1.35) brightness(1.02)'],
+    saber_gale: ['fam_tiger', 'hue-rotate(130deg) saturate(.95) brightness(1.04)'],
+    saber_black: ['fam_tiger', 'hue-rotate(200deg) saturate(.5) brightness(.6) contrast(1.18)'],
+    saber_white: ['fam_white_tiger', 'brightness(1.03) saturate(.95)'],
+
+    /* ---- 양서류 (5) — 승인 시안 아기 개구리 ---- */
+    fang_pond: ['fam_frog', null],
+    fang_mist: ['fam_frog', 'hue-rotate(85deg) saturate(.9) brightness(.94)'],
+    fang_heal: ['fam_frog', 'saturate(.7) brightness(1.16)'],
+    fang_crystal: ['fam_frog', 'hue-rotate(45deg) saturate(1.15) brightness(1.1)'],
+    fang_thunder: ['fam_frog', 'hue-rotate(30deg) saturate(1.5) brightness(1.08) drop-shadow(0 0 5px rgba(255,230,120,.8))'],
+
+    /* ---- 갑충류 (5) — 반짝이는 귀여운 뿔장수풍뎅이 ---- */
+    bug_scarab: ['fam_beetle', null],
+    bug_stag: ['fam_beetle', 'sepia(.6) hue-rotate(-30deg) saturate(2.2) brightness(.98)'],
+    bug_venom: ['fam_beetle', 'hue-rotate(20deg) saturate(1.3) brightness(.95)'],
+    bug_longhorn: ['fam_beetle', 'hue-rotate(-25deg) saturate(1.1) brightness(1.12)'],
+    bug_cicada: ['fam_beetle', 'hue-rotate(110deg) saturate(1.3) brightness(1.08) drop-shadow(0 0 5px rgba(200,170,255,.75))'],
+
+    /* ---- 사족류 (5) — 늑대(fam_wolf) · 여우(fam_fox) ---- */
+    fang_dawn: ['fam_wolf', null],
+    fang_frost: ['fam_fox', 'hue-rotate(170deg) saturate(.5) brightness(1.2)'],
+    fang_flame: ['fam_fox', null],
+    fang_storm: ['fam_wolf', 'hue-rotate(-35deg) saturate(1.25) brightness(.88)'],
+    fang_gold: ['fam_fox', 'hue-rotate(15deg) saturate(1.25) brightness(1.1) drop-shadow(0 0 5px rgba(255,210,90,.75))'],
+
+    /* ---- 장경룡류 (5) — 둥근 지느러미 아기 플레시오사우루스 ---- */
+    long_mist: ['fam_plesio', null],
+    long_terra: ['fam_plesio', 'sepia(.6) saturate(1.2) brightness(.9)'],
+    long_flame: ['fam_plesio', 'sepia(.7) hue-rotate(-20deg) saturate(2.2) brightness(1.0)'],
+    long_storm: ['fam_plesio', 'hue-rotate(-60deg) saturate(1.1) brightness(1.04)'],
+    long_ancient: ['fam_plesio', 'saturate(.55) brightness(.78) contrast(1.12)'],
+
+    /* ---- 사방신수 (4) — 청룡·주작·백호·현무 각각 전용 ---- */
+    sab_azure: ['fam_azure_dragon', 'saturate(1.18) brightness(1.05) drop-shadow(0 0 6px rgba(130,220,255,.8))'],
+    sab_vermilion: ['fam_vermilion_bird', 'saturate(1.2) brightness(1.04) drop-shadow(0 0 6px rgba(255,150,80,.85))'],
+    sab_white: ['fam_white_tiger', 'brightness(1.04) drop-shadow(0 0 6px rgba(170,225,255,.85))'],
+    sab_black: ['fam_black_tortoise', 'brightness(1.05) drop-shadow(0 0 6px rgba(140,170,255,.75))']
+  };
+  Object.keys(V43_ART).forEach(id => {
+    const sp = SPECIES[id], a = V43_ART[id]; if (!sp || !a) return;
+    sp.img = PET_ART[a[0]] || sp.img; sp.tint = a[1] || null; sp.artKey = a[0];
+  });
+
+  /* =====================================================================
+     v4.3 탑승(라이딩) 자세 — 계열 체형별 탈것 크기·좌석 위치·바운스/기울기/먼지
+     · mh: 탈것 표시 높이(px, 기본 64px 주인공보다 크게) · rh: 주인공 기준 높이(px)
+     · sx/sy: 탈것 그림 안 등(안장) 좌석 지점 (가로/세로 비율 0~1, 좌향 3/4 일러스트 기준)
+     · sink: 주인공 다리 끝이 등 라인 안쪽으로 묻히는 비율
+     · bounce: 이동 바운스(px) · lean: 이동 기울기(rad) · dust: 발밑 먼지 세기
+     ===================================================================== */
+  const RIDE_ART = {
+    fam_mammoth: { mh: 88, rh: 46, sx: .62, sy: .33, sink: .26, bounce: 3.8, lean: .028, dust: 1.0 },
+    fam_tiger: { mh: 80, rh: 44, sx: .60, sy: .35, sink: .26, bounce: 4.2, lean: .034, dust: .7 },
+    fam_frog: { mh: 64, rh: 38, sx: .55, sy: .34, sink: .26, bounce: 3.6, lean: .030, dust: .4 },
+    fam_golem: { mh: 92, rh: 46, sx: .62, sy: .28, sink: .26, bounce: 2.6, lean: .018, dust: 1.3 },
+    fam_beetle: { mh: 70, rh: 40, sx: .55, sy: .34, sink: .26, bounce: 4.0, lean: .030, dust: .6 },
+    fam_wolf: { mh: 76, rh: 42, sx: .60, sy: .36, sink: .26, bounce: 4.4, lean: .036, dust: .7 },
+    fam_fox: { mh: 74, rh: 42, sx: .60, sy: .36, sink: .26, bounce: 4.4, lean: .036, dust: .6 },
+    fam_plesio: { mh: 90, rh: 44, sx: .65, sy: .42, sink: .26, bounce: 3.0, lean: .022, dust: .9 },
+    fam_azure_dragon: { mh: 90, rh: 44, sx: .58, sy: .34, sink: .26, bounce: 3.4, lean: .026, dust: .8 },
+    fam_white_tiger: { mh: 78, rh: 42, sx: .60, sy: .36, sink: .26, bounce: 4.2, lean: .034, dust: .7 },
+    fam_vermilion_bird: { mh: 82, rh: 42, sx: .52, sy: .42, sink: .26, bounce: 3.6, lean: .024, dust: .5 },
+    fam_black_tortoise: { mh: 84, rh: 44, sx: .56, sy: .32, sink: .26, bounce: 2.8, lean: .020, dust: 1.1 },
+    fam_ankylo: { mh: 84, rh: 44, sx: .58, sy: .30, sink: .26, bounce: 3.0, lean: .022, dust: 1.0 },
+    fam_ptero: { mh: 74, rh: 40, sx: .47, sy: .34, sink: .26, bounce: 3.8, lean: .028, dust: .4 },
+    fam_serpent: { mh: 84, rh: 44, sx: .58, sy: .42, sink: .26, bounce: 3.4, lean: .028, dust: .7 },
+    fam_raptor: { mh: 78, rh: 42, sx: .58, sy: .36, sink: .26, bounce: 4.4, lean: .036, dust: .7 },
+    fam_oh_earth: { mh: 82, rh: 44, sx: .60, sy: .31, sink: .26, bounce: 3.6, lean: .030, dust: .9 },
+    pet_earth: { mh: 82, rh: 42, sx: .62, sy: .31, sink: .26, bounce: 3.2, lean: .024, dust: 1.0 },
+    pet_water: { mh: 76, rh: 42, sx: .60, sy: .40, sink: .26, bounce: 3.2, lean: .026, dust: .8 },
+    pet_fire: { mh: 82, rh: 42, sx: .62, sy: .36, sink: .26, bounce: 4.0, lean: .032, dust: .7 },
+    pet_wind: { mh: 72, rh: 40, sx: .50, sy: .34, sink: .26, bounce: 3.8, lean: .028, dust: .4 },
+    pet_rex: { mh: 86, rh: 44, sx: .62, sy: .36, sink: .26, bounce: 3.8, lean: .032, dust: .9 },
+    pet_brachio: { mh: 90, rh: 44, sx: .60, sy: .42, sink: .26, bounce: 2.8, lean: .020, dust: .8 },
+    boss_mech_rex: { mh: 92, rh: 46, sx: .60, sy: .30, sink: .26, bounce: 2.6, lean: .018, dust: 1.3 },
+    boss_leviathan: { mh: 90, rh: 44, sx: .58, sy: .42, sink: .26, bounce: 3.0, lean: .022, dust: .7 }
+  };
+  const RIDE_DEFAULT = { mh: 80, rh: 42, sx: .60, sy: .36, sink: .26, bounce: 3.4, lean: .026, dust: .8 };
+  function artKeyOf(spOrId) {
+    const sp = typeof spOrId === 'string' ? SPECIES[spOrId] : spOrId;
+    if (!sp) return '';
+    if (sp.artKey) return sp.artKey;
+    const m = /assets\/(?:pets\/)?([\w-]+)\.png$/.exec(sp.img || '');
+    return m ? m[1] : ('pet_' + sp.el);
+  }
+  function rideArt(spOrId) { return RIDE_ART[artKeyOf(spOrId)] || RIDE_DEFAULT; }
+
+
   const SPECIES_LIST = ['earth', 'water', 'fire', 'wind', 'rex', 'brachio', 'steelrex', 'leviathan'].concat(Object.keys(NEW_SPECIES)).concat(Object.keys(SPECIES_V42));
   const STARTERS = ['earth', 'water', 'fire', 'wind'];
   const OHYEONGJE_IDS = ['oh_earth', 'oh_fire', 'oh_water3fire7', 'oh_fire5wind5', 'oh_fire2wind8'];
@@ -1266,6 +1434,7 @@
     DAGUL, RIDE_STAGES, PET_REBIRTH_COST, TITLES, REBIRTH_GIFTS,
     QUEST_TYPES, CONTRIB_MILESTONES, ATTR_PRESETS, STAT_PRESETS,
     FAMILIES, CAPTURE_FAMILIES, OHYEONGJE_IDS, AEGIS_IDS, OH_EVO_IDS, OH_SYNTH_IDS, V42_FAMILY_IDS, ROLE_TAGS, ACQUIRE_NOTES,
+    PET_ART, V43_ART, RIDE_ART, RIDE_DEFAULT, artKeyOf, rideArt,
     RB_STAGES, rbStage, rbStyle, DEFAULT_BOT, HUNT_ZONES, VILLAGE_AREAS, REBIRTH_CAVES, BATTLE_SETTINGS_DEFAULT, PET_KEEP_GRADES,
     BUILD_PRESETS, CLASSIC_PRESETS, CLASSIC_CONST,
     EXP_GUIDE: { heroExpNeed: null }
