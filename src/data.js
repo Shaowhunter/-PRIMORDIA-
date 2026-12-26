@@ -974,7 +974,61 @@
     const m = /assets\/(?:pets\/)?([\w-]+)\.png$/.exec(sp.img || '');
     return m ? m[1] : ('pet_' + sp.el);
   }
-  function rideArt(spOrId) { return RIDE_ART[artKeyOf(spOrId)] || RIDE_DEFAULT; }
+  /* =====================================================================
+     v4.4 탑승 일체형 스프라이트 — 남/여 3/4 뒷모습 (assets/ride/{계열}_{m|f}.png)
+     · 전용 일체형 9계열: 만모·맹수·청룡·백호·장경룡·거신·익룡·주작·현무 (남/여 각 1장)
+     · fh: 오픈필드 표시 높이(px) · bh: 전투 표시 높이(px) · bounce/lean/dust: 이동 연출
+     · 나머지 탑승 계열은 체형이 가장 가까운 일체형 스프라이트로 안전 폴백(+ 약한 tint)
+     ===================================================================== */
+  const RIDE_SPR = {
+    fam_mammoth: { fh: 104, bh: 172, bounce: 3.8, lean: .028, dust: 1.0 },
+    fam_tiger: { fh: 96, bh: 158, bounce: 4.2, lean: .034, dust: .7 },
+    fam_azure_dragon: { fh: 104, bh: 168, bounce: 3.4, lean: .026, dust: .8 },
+    fam_white_tiger: { fh: 96, bh: 156, bounce: 4.2, lean: .034, dust: .7 },
+    fam_plesio: { fh: 104, bh: 166, bounce: 3.0, lean: .022, dust: .9 },
+    fam_golem: { fh: 108, bh: 174, bounce: 2.6, lean: .018, dust: 1.3 },
+    fam_ptero: { fh: 92, bh: 146, bounce: 3.8, lean: .028, dust: .4 },
+    fam_vermilion_bird: { fh: 100, bh: 162, bounce: 3.6, lean: .024, dust: .5 },
+    fam_black_tortoise: { fh: 98, bh: 160, bounce: 2.8, lean: .020, dust: 1.1 }
+  };
+  const RIDE_FALLBACK = {
+    fam_wolf: 'fam_white_tiger', fam_fox: 'fam_tiger', fam_ankylo: 'fam_mammoth', fam_oh_earth: 'fam_mammoth',
+    fam_serpent: 'fam_plesio', fam_raptor: 'fam_vermilion_bird',
+    fam_frog: 'fam_tiger', fam_beetle: 'fam_golem',
+    pet_earth: 'fam_mammoth', pet_water: 'fam_plesio', pet_fire: 'fam_vermilion_bird', pet_wind: 'fam_ptero',
+    pet_rex: 'fam_tiger', pet_brachio: 'fam_plesio', boss_mech_rex: 'fam_golem', boss_leviathan: 'fam_plesio'
+  };
+  function rideBase(artKey) { return RIDE_SPR[artKey] ? artKey : (RIDE_FALLBACK[artKey] || 'fam_tiger'); }
+  function rideSprite(spOrId, gender) { return 'assets/ride/' + rideBase(artKeyOf(spOrId)) + (gender === 'f' ? '_f' : '_m') + '.png'; }
+  /* 일체형 스프라이트용 약한 색조 — 주인공 피부·머리카락 색은 최대한 보존
+     · hue-rotate ±22° 이내 · saturate/brightness/contrast 변화의 35~42%만 반영 · drop-shadow 발광은 생략 */
+  function softTint(tint) {
+    if (!tint) return null;
+    const out = [];
+    const re = /([a-z-]+)\(([^)]+)\)/g; let m;
+    while ((m = re.exec(tint))) {
+      const fn = m[1], arg = m[2].trim();
+      if (fn === 'hue-rotate') {
+        const v = parseFloat(arg); if (!isFinite(v)) continue;
+        const a = Math.max(-22, Math.min(22, v * 0.18));
+        if (Math.abs(a) >= 1) out.push('hue-rotate(' + a.toFixed(0) + 'deg)');
+      } else if (fn === 'saturate' || fn === 'brightness' || fn === 'contrast') {
+        const v = parseFloat(arg); if (!isFinite(v)) continue;
+        const k = fn === 'saturate' ? 0.35 : 0.42;
+        const n = 1 + (v - 1) * k;
+        if (Math.abs(n - 1) >= 0.01) out.push(fn + '(' + n.toFixed(2) + ')');
+      } else if (fn === 'sepia') {
+        const v = parseFloat(arg); if (!isFinite(v)) continue;
+        const n = Math.min(0.3, v * 0.3);
+        if (n >= 0.03) out.push('sepia(' + n.toFixed(2) + ')');
+      }
+    }
+    return out.length ? out.join(' ') : null;
+  }
+  function rideArt(spOrId) {
+    const ak = artKeyOf(spOrId); const bk = rideBase(ak);
+    return Object.assign({}, RIDE_ART[ak] || RIDE_DEFAULT, RIDE_SPR[bk], { base: bk, artKey: ak });
+  }
 
 
   const SPECIES_LIST = ['earth', 'water', 'fire', 'wind', 'rex', 'brachio', 'steelrex', 'leviathan'].concat(Object.keys(NEW_SPECIES)).concat(Object.keys(SPECIES_V42));
@@ -1434,7 +1488,7 @@
     DAGUL, RIDE_STAGES, PET_REBIRTH_COST, TITLES, REBIRTH_GIFTS,
     QUEST_TYPES, CONTRIB_MILESTONES, ATTR_PRESETS, STAT_PRESETS,
     FAMILIES, CAPTURE_FAMILIES, OHYEONGJE_IDS, AEGIS_IDS, OH_EVO_IDS, OH_SYNTH_IDS, V42_FAMILY_IDS, ROLE_TAGS, ACQUIRE_NOTES,
-    PET_ART, V43_ART, RIDE_ART, RIDE_DEFAULT, artKeyOf, rideArt,
+    PET_ART, V43_ART, RIDE_ART, RIDE_DEFAULT, RIDE_SPR, RIDE_FALLBACK, artKeyOf, rideBase, rideSprite, softTint, rideArt,
     RB_STAGES, rbStage, rbStyle, DEFAULT_BOT, HUNT_ZONES, VILLAGE_AREAS, REBIRTH_CAVES, BATTLE_SETTINGS_DEFAULT, PET_KEEP_GRADES,
     BUILD_PRESETS, CLASSIC_PRESETS, CLASSIC_CONST,
     EXP_GUIDE: { heroExpNeed: null }

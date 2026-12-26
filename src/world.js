@@ -32,6 +32,16 @@
     fam_plesio: 'assets/pets/fam_plesio.png', fam_azure_dragon: 'assets/pets/fam_azure_dragon.png', fam_white_tiger: 'assets/pets/fam_white_tiger.png',
     fam_vermilion_bird: 'assets/pets/fam_vermilion_bird.png', fam_black_tortoise: 'assets/pets/fam_black_tortoise.png', fam_ankylo: 'assets/pets/fam_ankylo.png',
     fam_ptero: 'assets/pets/fam_ptero.png', fam_serpent: 'assets/pets/fam_serpent.png', fam_raptor: 'assets/pets/fam_raptor.png', fam_oh_earth: 'assets/pets/fam_oh_earth.png',
+    /* v4.4: 남/여 3/4 뒷모습 일체형 탑승 스프라이트 (assets/ride/*.png · 9계열 × 남/여 = 18장) */
+    ride_fam_mammoth_m: 'assets/ride/fam_mammoth_m.png', ride_fam_mammoth_f: 'assets/ride/fam_mammoth_f.png',
+    ride_fam_tiger_m: 'assets/ride/fam_tiger_m.png', ride_fam_tiger_f: 'assets/ride/fam_tiger_f.png',
+    ride_fam_azure_dragon_m: 'assets/ride/fam_azure_dragon_m.png', ride_fam_azure_dragon_f: 'assets/ride/fam_azure_dragon_f.png',
+    ride_fam_white_tiger_m: 'assets/ride/fam_white_tiger_m.png', ride_fam_white_tiger_f: 'assets/ride/fam_white_tiger_f.png',
+    ride_fam_plesio_m: 'assets/ride/fam_plesio_m.png', ride_fam_plesio_f: 'assets/ride/fam_plesio_f.png',
+    ride_fam_golem_m: 'assets/ride/fam_golem_m.png', ride_fam_golem_f: 'assets/ride/fam_golem_f.png',
+    ride_fam_ptero_m: 'assets/ride/fam_ptero_m.png', ride_fam_ptero_f: 'assets/ride/fam_ptero_f.png',
+    ride_fam_vermilion_bird_m: 'assets/ride/fam_vermilion_bird_m.png', ride_fam_vermilion_bird_f: 'assets/ride/fam_vermilion_bird_f.png',
+    ride_fam_black_tortoise_m: 'assets/ride/fam_black_tortoise_m.png', ride_fam_black_tortoise_f: 'assets/ride/fam_black_tortoise_f.png',
     bg_village: 'assets/bg_village.png', bg_field: 'assets/bg_field.png', bg_oasis: 'assets/bg_oasis.png',
     bg_canyon: 'assets/bg_canyon.png', bg_battle: 'assets/bg_battle.png',
     boss_mech_rex: 'assets/boss_mech_rex.png', boss_leviathan: 'assets/boss_leviathan.png'
@@ -73,6 +83,12 @@
     return tintedImage(petImgKey(spId), sp.tint || null);
   }
   function tintedHero(gender, filter) { return tintedImage(gender === 'f' ? 'hero_f' : 'hero_m', filter); }
+  /* v4.4: 탑승 일체형 스프라이트(남/여) — 계열 폴백 + 약한 tint(피부·머리 보존) */
+  function rideImgKey(spId, gender) { const rp = D.rideArt(spId); return 'ride_' + rp.base + (gender === 'f' ? '_f' : '_m'); }
+  function rideImg(spId, gender) {
+    const sp = D.SPECIES[spId];
+    return tintedImage(rideImgKey(spId, gender), D.softTint(sp && sp.tint));
+  }
 
   /* =====================================================================
      SPRITES (절차적 캔버스 스프라이트 캐시 — v2 드로잉 자산 계승 + 신규)
@@ -1442,11 +1458,18 @@
     }
   }
   /* v3: 순검정 대각선 실루엣 그림자 (좌하단으로 눕는 날카로운 검은 그림자) */
+  /* v4.4: 발밑에 딱 맞는 자연스러운 둥근 타원 그림자
+     (v4.3까지 사선으로 길게 뻗던 뾰족한 막대기 그림자 제거 — 부드러운 방사형 타원) */
   function groundShadow(x, y, rx, ry) {
+    rx = Math.max(2, rx); ry = Math.max(1.2, ry);
     CX.save(); CX.translate(x, y - 1);
-    CX.transform(1, -0.55, 0, 0.42, 0, 0);
-    CX.fillStyle = 'rgba(0,0,0,.64)';
-    CX.beginPath(); CX.ellipse(-rx * 0.72, 0, rx, ry, 0, 0, Math.PI * 2); CX.fill();
+    CX.scale(1, ry / rx);
+    const g = CX.createRadialGradient(0, 0, rx * 0.28, 0, 0, rx);
+    g.addColorStop(0, 'rgba(18,12,6,.52)');
+    g.addColorStop(0.62, 'rgba(18,12,6,.30)');
+    g.addColorStop(1, 'rgba(18,12,6,0)');
+    CX.fillStyle = g;
+    CX.beginPath(); CX.arc(0, 0, rx, 0, Math.PI * 2); CX.fill();
     CX.restore();
   }
   function drawNpc(n, now) {
@@ -1542,59 +1565,26 @@
     drawPetAt(F.x, F.y, lead.sp, F.face, baseH, hop, now);
     if (stg === 'ancient') { CX.globalAlpha = .5; CX.strokeStyle = '#c58bff'; CX.lineWidth = 2; ell(CX, F.x, F.y - 2, 26, 9); CX.stroke(); CX.globalAlpha = 1; }
   }
-  /* v4.3: 탑승 주인공 — 계열 체형별 좌석(RIDE_ART)에 안장·접촉 그림자와 함께 '앉아 타는' 연출
-     · 탈것은 주인공보다 크게, 주인공 다리 끝은 등 라인 안쪽으로 클립해 묻히게(sink)
-     · 이동 시 탈것 바운스/기울기 + 주인공은 살짝 늦게 따라오는 follow-through */
+  /* v4.4: 탑승 주인공 — 남/여 구분 3/4 뒷모습 일체형 스프라이트(assets/ride/{계열}_{m|f}.png) 한 장으로 렌더
+     · 탈것+주인공이 한 일러스트 — 갈색 접시 안장/좌석 클립 코드 전면 삭제
+     · 이동 시 바운스/기울기 + 탈것 발밑 둥근 타원 그림자, 오른쪽 이동 시 좌우 반전 */
   function drawMountedAt(x, y, face, spId, now, moving) {
-    const img = spImg(spId);
-    const hero = heroImg(P.G ? P.G.gender : 'm');
-    if (!img || !(img.naturalWidth || img.width) || !hero || !hero.naturalWidth) { drawHeroAt(x, y, face, now, { h: 64, hop: 0 }); return; }
+    const gender = P.G ? P.G.gender : 'm';
+    const img = rideImg(spId, gender);
+    if (!img || !(img.naturalWidth || img.width)) { drawHeroAt(x, y, face, now, { h: 64, hop: 0 }); return; }
     const rp = D.rideArt(spId);
-    const ih = img.naturalHeight || img.height || 480, iw = img.naturalWidth || img.width || 400;
-    const mh = rp.mh, mw = mh * iw / ih;
+    const h = rp.fh, w = h * ((img.naturalWidth || img.width) / (img.naturalHeight || img.height));
     const gait = now * 0.0105;
     const hopM = moving ? Math.abs(Math.sin(gait)) * rp.bounce : 0;                    /* 통통한 이동 바운스 */
     const breathe = 1 + Math.sin(now * 0.0028) * 0.012;                              /* 대기 호흡 */
-    const lean = moving ? Math.sin(gait) * rp.lean : Math.sin(now * 0.0022) * 0.006;  /* 미세 전방 기울임 */
-    const mountFlip = face > 0;                                                       /* 일러스트 기본 좌향 → 오른쪽 이동 시 반전 */
-    groundShadow(x, y, mw * 0.40, mw * 0.13);
+    const lean = moving ? Math.sin(gait) * rp.lean : Math.sin(now * 0.0022) * 0.005;  /* 미세 전방 기울임 */
+    const flip = face > 0;                                                           /* 일러스트 기본 좌향 → 오른쪽 이동 시 반전 */
+    groundShadow(x, y, w * 0.36, w * 0.12);
     CX.save();
     CX.translate(x, y - hopM);
     CX.rotate(face * lean);
-    /* ① 탈것 */
-    CX.save();
-    CX.scale(mountFlip ? -1 / breathe : 1 / breathe, breathe);
-    CX.drawImage(img, -mw / 2, -mh, mw, mh);
-    CX.restore();
-    /* ② 좌석 좌표 (탈것 그림 기준 비율 → 화면 좌표) */
-    const seatX = (mountFlip ? -1 : 1) * (rp.sx - 0.5) * mw;
-    const seatY = -mh + mh * rp.sy * breathe;
-    const heroH = rp.rh, visH = heroH * (1 - rp.sink);
-    const visW = visH * hero.naturalWidth / hero.naturalHeight;
-    const palH = visH, palW = visW;
-    /* ③ 엉덩이 아래 접촉 그림자(부드러운 타원) */
-    CX.fillStyle = 'rgba(30,18,6,.40)';
-    CX.beginPath(); CX.ellipse(seatX, seatY + 1, palW * 0.46, palH * 0.14, 0, 0, 6.283); CX.fill();
-    /* ④ 원시 안장 패드(가죽) — 주인공 엉덩이 폭에 맞춘 납작한 가죽 깔개 */
-    CX.fillStyle = '#7a4c26'; CX.strokeStyle = '#402410'; CX.lineWidth = 1.5;
-    CX.beginPath(); CX.ellipse(seatX, seatY, palW * 0.46, palH * 0.125, 0, 0, 6.283); CX.fill(); CX.stroke();
-    CX.fillStyle = '#96633a';
-    CX.beginPath(); CX.ellipse(seatX, seatY - palH * 0.015, palW * 0.34, palH * 0.075, 0, 0, 6.283); CX.fill();
-    /* ⑤ 주인공 — 다리 끝(sink)은 등 안쪽으로 잘려 들어가 앉은 모양, 바운스는 살짝 늦게(follow-through) */
-    const lag = moving ? Math.sin(gait - 0.55) * rp.bounce * 0.42 : Math.sin(now * 0.0028 - 0.7) * 0.9;
-    CX.save();
-    CX.beginPath(); CX.rect(seatX - visW, seatY - visH - 6, visW * 2, visH + 7.5); CX.clip();
-    CX.translate(seatX, seatY + lag * 0.5);
-    if (face < 0) CX.scale(-1, 1);
-    CX.drawImage(hero, -visW / 2, -visH + visH * 0.06, visW, visH);
-    CX.restore();
-    /* ⑥ 안장 앞 가죽 띠 + 버클 (다리 끝을 덮어 '묻힌' 느낌) */
-    CX.strokeStyle = '#3d2210'; CX.lineWidth = 3.0; CX.lineCap = 'round';
-    CX.beginPath(); CX.ellipse(seatX, seatY, palW * 0.46, palH * 0.125, 0, 0.12, Math.PI - 0.12); CX.stroke();
-    CX.strokeStyle = '#a9703f'; CX.lineWidth = 1.3;
-    CX.beginPath(); CX.ellipse(seatX, seatY - 0.7, palW * 0.44, palH * 0.108, 0, 0.22, Math.PI - 0.22); CX.stroke();
-    CX.fillStyle = '#ecc46c'; CX.strokeStyle = '#6a4416'; CX.lineWidth = 1.1;
-    CX.beginPath(); CX.arc(seatX, seatY + palH * 0.07, Math.max(2.0, palH * 0.048), 0, 6.283); CX.fill(); CX.stroke();
+    CX.scale(flip ? -1 / breathe : 1 / breathe, breathe);
+    CX.drawImage(img, -w / 2, -h + 2, w, h);
     CX.restore();
   }
   function drawPlayerSprite(now) {
@@ -1998,7 +1988,7 @@
     getState, tileAt, tileSolid, canStand, findPath, nearestWalkableTile, lineWalkable,
     interactWith, goToIx, goToWild, hitTest, screenToWorld, handleTap, updateField, updateWilds, render, frameUpdate,
     updateParts, healBurst, spawnPart, drawMiniMap, buildMiniMap, drawBigMap: null,
-    spImg, heroImg, tintedHero, leadPet, ridingInfo,
+    spImg, heroImg, tintedHero, rideImg, rideImgKey, leadPet, ridingInfo,
     get cur() { return cur; },
     get map() { return cur; },
     get terrain() { return cur && cur.terrain; },

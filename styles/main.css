@@ -1093,16 +1093,11 @@ body{color:#3b2a18}
 .cs-nick{font-family:var(--f-title);font-size:18px;display:flex;align-items:center;gap:5px;text-shadow:0 1px 0 rgba(255,255,255,.4)}
 .cs-roman{font-size:17px}
 .cs-pedestal{position:relative;min-height:150px;border-radius:14px;background:radial-gradient(ellipse at 50% 78%,#d6c296 0%,#ecdcba 60%,#f4e8cc 100%);border:2px solid #9a7a4c;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:8px 8px 10px;overflow:hidden}
-.cs-ride{position:relative;display:flex;align-items:flex-end;justify-content:center;height:124px;width:100%}
+.cs-ride{position:relative;display:flex;align-items:flex-end;justify-content:center;height:126px;width:100%;padding-bottom:4px}
 .cs-ride .cs-shadow{width:62%;height:16px;margin-left:-31%;bottom:2px;z-index:0}
-/* v4.3: 탑승 미리보기 공용 '앉은 좌석' 스테이지 (상태창·인벤토리 — 필드/전투와 같은 RIDE_ART 변수) */
-.ride-stage{position:relative;display:inline-flex;align-items:flex-end;justify-content:center}
-.ride-stage .ride-pet{height:var(--rmh,104px);width:auto;position:relative;z-index:1;filter:drop-shadow(0 4px 4px rgba(60,40,20,.35))}
-.ride-stage .ride-pet.tinted{filter:var(--tint,none) drop-shadow(0 4px 4px rgba(60,40,20,.35))}
-.ride-stage .ride-sh{position:absolute;left:var(--sx,60%);top:var(--sy,36%);width:calc(var(--rrh,50px) * .68);height:calc(var(--rrh,50px) * .20);transform:translate(-50%,-42%);border-radius:50%;background:radial-gradient(ellipse at 50% 45%,rgba(30,18,6,.5) 0%,rgba(30,18,6,.2) 58%,rgba(30,18,6,0) 78%);z-index:2;pointer-events:none}
-.ride-stage .ride-saddle{position:absolute;left:var(--sx,60%);top:var(--sy,36%);width:calc(var(--rrh,50px) * .74);height:calc(var(--rrh,50px) * .21);transform:translate(-50%,-40%);border-radius:50%;background:linear-gradient(180deg,#a46c40,#7a4c26 55%,#5a3518);border:1.5px solid #3d2210;box-shadow:inset 0 2px 0 rgba(255,225,170,.4);z-index:3;pointer-events:none}
-.ride-stage .ride-hero{position:absolute;left:var(--sx,60%);top:var(--sy,36%);height:var(--rrh,50px);width:auto;max-width:none;transform:translate(-50%,calc(-100% + var(--rrh,50px) * var(--sink,.26)));clip-path:inset(0 0 calc(var(--sink,.26) * 100%) 0);-webkit-clip-path:inset(0 0 calc(var(--sink,.26) * 100%) 0);z-index:4;filter:drop-shadow(0 2px 2px rgba(60,40,20,.35))}
-.ride-stage .ride-front{position:absolute;left:var(--sx,60%);top:var(--sy,36%);width:calc(var(--rrh,50px) * .74);height:calc(var(--rrh,50px) * .21);transform:translate(-50%,-40%);border-radius:50%;background:linear-gradient(180deg,#8a5a32,#5a3618);clip-path:inset(46% 0 0 0);-webkit-clip-path:inset(46% 0 0 0);z-index:5;pointer-events:none}
+/* v4.4: 탑승 미리보기(상태창·인벤토리) — 남/여 3/4 뒷모습 일체형 스프라이트 한 장 (빨간 접시 안장·좌석 클립 제거) */
+.cs-ride .ride-sprite{position:relative;z-index:1;width:auto;max-width:100%;object-fit:contain;filter:drop-shadow(0 4px 4px rgba(60,40,20,.35))}
+.cs-ride .ride-sprite.tinted{filter:var(--tint,none) drop-shadow(0 4px 4px rgba(60,40,20,.35))}
 .cs-ride-name{font-family:var(--f-title);font-size:13.5px;color:#6a3d1c;margin-top:4px;text-align:center}
 .cs-ride-name.muted{color:#8a6a45;font-size:11.5px;font-family:var(--f-body);font-weight:700}
 .cs-mountbox{padding:8px 10px;border-radius:14px;background:linear-gradient(180deg,#fff4d6,#f1dfae);border:2px solid #b08a4a;box-shadow:0 2px 0 rgba(90,64,34,.25)}
@@ -1224,7 +1219,10 @@ body{color:#3b2a18}
 .inv-slot.has.B{border-color:#2c6fde}
 .inv-ride{position:relative;border-radius:12px;min-height:140px;background:radial-gradient(ellipse at 50% 80%,#d8c49a 0%,#f0e2c0 65%,#f8eed6 100%);border:2px solid #a8865a;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:4px 6px 6px;overflow:hidden}
 .inv-ride-art{position:relative;display:flex;align-items:flex-end;justify-content:center;height:106px;width:100%}
-.inv-ride-art > img.hero{height:54px;position:absolute;left:50%;bottom:38%;transform:translateX(-50%);z-index:2}
+.inv-ride-art > img.hero:not(.ride-sprite){height:54px;position:absolute;left:50%;bottom:38%;transform:translateX(-50%);z-index:2}
+.inv-ride-art .ride-sprite{position:relative;z-index:1;width:auto;max-width:100%;object-fit:contain;filter:drop-shadow(0 3px 3px rgba(60,40,20,.35))}
+.inv-ride-art .ride-sprite.tinted{filter:var(--tint,none) drop-shadow(0 3px 3px rgba(60,40,20,.35))}
+.inv-shadow{position:absolute;left:50%;bottom:4px;width:58%;height:13px;margin-left:-29%;border-radius:50%;background:rgba(0,0,0,.45);filter:blur(1px);z-index:0}
 .inv-ride-cap{font-family:var(--f-title);font-size:12.5px;color:#6a3d1c}
 .inv-ride-cap.muted{color:#8a6a45;font-family:var(--f-body);font-weight:700;font-size:11px}
 .inv-cur{display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:12px;font-weight:800;color:#4a3420}
@@ -1340,36 +1338,21 @@ body{color:#3b2a18}
 .unit .u-baby{align-self:center;font-size:8.5px;font-weight:900;color:#0c260a;background:linear-gradient(180deg,#a6f07a,#4fb83a);border:1px solid #1f4a1c;border-radius:3px;padding:0 3px;line-height:1.2}
 .unit .u-ride{font-size:9px;font-weight:900;color:#3a2208;background:linear-gradient(180deg,#ffe08a,#f0a62c);border:1px solid #7a4a10;border-radius:3px;padding:0 3px;line-height:1.2}
 /* =====================================================================
-   v4.3 탑승(라이딩) — 계열 체형별 좌석·안장·접촉 그림자·따라오는 바운스
-   · --rmh/--rrh/--sx/--sy/--sink 는 battle.js가 계열 RIDE_ART로 인라인 주입
-   · --rideK: 모바일·밀집 대진에서 전체 비율을 함께 줄이는 배율
+   v4.4 탑승(라이딩) — 남/여 3/4 뒷모습 일체형 스프라이트 한 장 (접시 안장·좌석 클립 제거)
+   · --rbh: 계열별 전투 표시 높이(battle.js가 RIDE_SPR로 인라인 주입)
+   · 모바일(≤899px)·밀집 대진(crowded)에서는 비율을 줄여 표시
    ===================================================================== */
-.unit.ally.hero .u-mount-wrap{position:relative;display:inline-flex;align-items:flex-end;justify-content:center;isolation:isolate}
-.unit .u-mount-img{height:calc(var(--rmh,120px) * var(--rideK,1));width:auto;max-width:none;object-fit:contain;position:relative;z-index:1;filter:drop-shadow(0 5px 4px rgba(80,56,30,.26));transform-origin:50% 100%;animation:mountBreath 3.2s ease-in-out infinite}
-.unit .u-mount-img.tinted{filter:var(--tint,none) drop-shadow(0 5px 4px rgba(80,56,30,.26))}
-.unit .u-seat-sh{position:absolute;left:var(--sx);top:var(--sy);width:calc(var(--rrh,44px) * var(--rideK,1) * .66);height:calc(var(--rrh,44px) * var(--rideK,1) * .19);transform:translate(-50%,-42%);border-radius:50%;background:radial-gradient(ellipse at 50% 45%,rgba(30,18,6,.55) 0%,rgba(30,18,6,.22) 58%,rgba(30,18,6,0) 78%);z-index:2;pointer-events:none}
-.unit .u-saddle{position:absolute;left:var(--sx);top:var(--sy);width:calc(var(--rrh,44px) * var(--rideK,1) * .72);height:calc(var(--rrh,44px) * var(--rideK,1) * .20);transform:translate(-50%,-40%);border-radius:50%;background:linear-gradient(180deg,#a46c40 0%,#7a4c26 55%,#5a3518 100%);border:2px solid #3d2210;box-shadow:inset 0 2px 0 rgba(255,225,170,.4);z-index:3;pointer-events:none}
-.unit.ally.hero.mounted .u-img.mount-rider{position:absolute;left:var(--sx);top:var(--sy);height:calc(var(--rrh,44px) * var(--rideK,1));width:auto;max-width:none;object-fit:contain;transform:translate(-50%,calc(-100% + var(--rrh,44px) * var(--rideK,1) * var(--sink,.26)));-webkit-clip-path:inset(0 0 calc(var(--sink,.26) * 100%) 0);clip-path:inset(0 0 calc(var(--sink,.26) * 100%) 0);z-index:4;animation:riderBob 3.2s ease-in-out infinite;animation-delay:-.55s;filter:drop-shadow(0 2px 2px rgba(60,40,20,.35))}
-.unit.ally.hero.mounted .u-img.mount-rider.tinted{filter:var(--tint,none) drop-shadow(0 2px 2px rgba(60,40,20,.35))}
-.unit .u-saddle-front{position:absolute;left:var(--sx);top:var(--sy);width:calc(var(--rrh,44px) * var(--rideK,1) * .72);height:calc(var(--rrh,44px) * var(--rideK,1) * .20);transform:translate(-50%,-40%);border-radius:50%;background:linear-gradient(180deg,#8a5a32 0%,#5a3618 100%);-webkit-clip-path:inset(46% 0 0 0);clip-path:inset(46% 0 0 0);z-index:5;pointer-events:none}
-.unit .u-saddle-front::after{content:'';position:absolute;left:50%;top:62%;width:calc(var(--rrh,44px) * var(--rideK,1) * .12);height:calc(var(--rrh,44px) * var(--rideK,1) * .12);transform:translate(-50%,0);border-radius:50%;background:#ecc46c;border:1.5px solid #6a4416;box-sizing:border-box}
-.unit.ally.hero.mounted .u-head{bottom:calc(100% + var(--rideTop,1px))}
-.bt-stage.crowded .unit .u-mount-wrap{--rideK:.72}
-@media (max-width:899px){.unit .u-mount-wrap{--rideK:.8}}
-@keyframes mountBreath{0%,100%{scale:1 1}50%{scale:1.015 1.03}}
-@keyframes riderBob{0%,100%{translate:0 0}50%{translate:0 -1.6px}}
-.unit.ally.hero.mounted.dashing .u-mount-img{animation:mountDash .3s cubic-bezier(.3,.7,.4,1)}
-.unit.ally.hero.mounted.dashing .u-img.mount-rider{animation:riderDash .3s cubic-bezier(.3,.7,.4,1);animation-delay:.03s}
+.unit.ally.hero.mounted .u-img.ride-sprite{--uh:var(--rbh,160px);width:auto;max-width:none;object-fit:contain;position:relative;z-index:1;transform:none;animation:bob 2.6s ease-in-out infinite;filter:none}
+.unit.ally.hero.mounted .u-img.ride-sprite.tinted{filter:var(--tint,none)}
+.bt-stage.crowded .unit.ally.hero.mounted .u-img.ride-sprite{--uh:calc(var(--rbh,160px) * .62)}
+@media (max-width:899px){.unit.ally.hero.mounted .u-img.ride-sprite{--uh:calc(var(--rbh,160px) * .74)}}
+.unit.ally.hero.mounted .u-head{bottom:calc(100% - 2px)}
+.unit.ally.hero.mounted.dashing .u-img.ride-sprite{animation:mountDash .3s cubic-bezier(.3,.7,.4,1)}
 @keyframes mountDash{0%{rotate:0deg;scale:1 1}45%{rotate:-4deg;scale:1.03 1.02}100%{rotate:-2deg;scale:1.02 1}}
-@keyframes riderDash{0%{translate:0 0;rotate:0deg}45%{translate:1.5px -1.5px;rotate:-2deg}100%{translate:0 0;rotate:0deg}}
-.unit.ally.hero.mounted.mland .u-mount-img{animation:mountLand .26s ease-out}
-.unit.ally.hero.mounted.mland .u-img.mount-rider{animation:riderLand .28s ease-out}
+.unit.ally.hero.mounted.mland .u-img.ride-sprite{animation:mountLand .26s ease-out}
 @keyframes mountLand{0%{scale:1.05 .93}45%{scale:1.04 .93}75%{scale:.98 1.04}100%{scale:1 1}}
-@keyframes riderLand{0%{translate:0 1.2px}40%{translate:0 2px}75%{translate:0 -1px}100%{translate:0 0}}
-.unit.ally.hero.mounted.hit .u-mount-img{animation:mountHit .36s ease}
-.unit.ally.hero.mounted.hit .u-img.mount-rider{animation:riderHit .4s ease .04s}
+.unit.ally.hero.mounted.hit .u-img.ride-sprite{animation:mountHit .36s ease}
 @keyframes mountHit{0%,100%{rotate:0deg;translate:0 0}20%{rotate:3deg;translate:2px 0}45%{rotate:-2.4deg;translate:-1.5px 0}70%{rotate:1.2deg;translate:1px 0}}
-@keyframes riderHit{0%,100%{rotate:0deg;translate:0 0}22%{rotate:5deg;translate:1.5px 0}50%{rotate:-3.5deg;translate:-1px 0}78%{rotate:1.5deg;translate:0 0}}
 .bt-fx{position:absolute;inset:0;pointer-events:none;z-index:17;overflow:hidden}
 .bt-fx-item{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;transform:rotate(var(--fxr,0deg)) scale(var(--fxs,1));animation:fxPop calc(.52s / var(--bspd)) ease-out forwards}
 .bt-fx-item svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 2px 6px rgba(0,0,0,.5))}

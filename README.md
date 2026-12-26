@@ -8,6 +8,24 @@
 - 100% 오리지널 IP: 모든 명칭·아트·스토리·코드는 이 프로젝트의 자체 창작물입니다. (특정 상용 게임의 이름·캐릭터·맵·스프라이트·음원·코드를 사용하지 않습니다.)
 - 외부 라이브러리 0개: 순수 HTML + CSS + Vanilla JS(클래식 스크립트)로 동작하며, 효과음은 WebAudio로 실시간 합성합니다.
 
+## 🏇 v4.4 — 남/여 구분 3/4 뒷모습 일체형 탑승 스프라이트 전면 교체 + 갈색 접시 안장·막대기 그림자 제거 + 캐시 버스팅(`?v=4.4.0`)
+
+- **🐎 일체형 탑승 스프라이트 18장 (`assets/ride/{계열}_{m|f}.png` · 승인 시안 2 + 신규 16 · 흰 배경 제거 RGBA · 긴 변 400px 이내)**
+  - 전용 9계열 × 남/여 = 18장: `fam_mammoth`(만모) · `fam_tiger`(맹수) · `fam_azure_dragon`(청룡) · `fam_white_tiger`(백호) · `fam_plesio`(장경룡) · `fam_golem`(거신) · `fam_ptero`(익룡) · `fam_vermilion_bird`(주작) · `fam_black_tortoise`(현무)
+  - 승인 시안 재사용: 남캐 만모(`fam_mammoth_m` — 짧은 뾰족머리 + 뼈 핀 + 표범무늬 가죽옷) · 여캐 맹수(`fam_tiger_f` — 포니테일 묶음머리 + 뼈 머리끈 + 가죽 원피스)
+  - 전부 **좌상단 3/4 뒷모습** — 주인공이 탈것 목덜미를 꼭 잡고 다리를 옆으로 걸친 한 장의 일러스트(접시 안장·좌석 클립 없음)
+  - 전용 아트가 없는 탑승 계열(사족·갑각·수룡·랩터·오형제·클래식·레이드)은 체형이 가장 가까운 일체형으로 **안전 폴백**(물→장경룡 · 바람→익룡 · 늑대→백호 · 여우→맹수 · 수룡→장경룡 · 랩터→주작 · 오형제/갑각→만모 …)
+- **🧹 갈색 접시 안장 전면 삭제** — `.u-saddle` · `.u-saddle-front` · `.u-seat-sh` · `.ride-saddle` · `.ride-sh` · `.ride-front` · `.u-mount-wrap` 및 `world.js`의 타원 갈색 판 그리기 코드 제거
+- **🎨 코드 반영 (`data.js` · `world.js` · `battle.js` · `ui.js` · `main.css`)**
+  - `data.js`: `RIDE_SPR`(계열별 필드 `fh`/전투 `bh`/바운스·기울기·먼지) · `RIDE_FALLBACK` · `rideBase()` · `rideSprite(sp, gender)` · `softTint(tint)`(hue-rotate ±22° 이내 · drop-shadow 제외 — 주인공 피부·머리카락 보존) · `rideArt()`가 기존 `RIDE_ART` 필드(mh/rh/sx/sy/sink)와 합쳐 반환(하위 호환)
+  - `world.js`: `drawMountedAt` 일체형 스프라이트 한 장 렌더(왼쪽 기본 → 오른쪽 이동 시 반전 · 바운스/호흡/기울기/먼지 유지) · `groundShadow`를 발밑에 딱 맞는 부드러운 방사형 타원 그림자로 교체(사선으로 길게 뻗던 뾰족한 검은 막대기 그림자 제거)
+  - `battle.js`: 탑승 아군 주인공을 일체형 3/4 뒷모습 스프라이트 한 장으로 렌더 · 그림자도 같은 일체형 실루엣 · 돌진(dashing)/착지(mland)/피격(hit) 모션 유지 · 낙마 시 주인공 단독 스프라이트 복귀 (v4.0 회귀 호환 클래스 `.u-mount-img`/`.mount-rider` 유지)
+  - `ui.js`/`main.css`: 상태창·인벤토리 탑승 미리보기도 일체형 스프라이트 + 타원 그림자로 통일
+  - 캐시 버스팅: `index.html`의 모든 `?v=4.3.1` → `?v=4.4.0` · 새 주소: <https://shaowhunter.github.io/-PRIMORDIA-/?v=4.4.0>
+- 검증: `primordia_check/v44_ride_check.py` **34 PASS / 0 FAIL** · `v43_art_check.py`(v4.4 탑승 단언 갱신) **29/29** · `v42_dex_check` 81/81 · `v421_freeze_check` 19/19 · `v422_autoheal_check` 43/43 · `v423_basic_mp_check` 49/49 · `v41_check` 123/123 · `v40_check` 145/145 · `e2e_v3` 117/117 · 스크린샷 `/workspace/primordia_v44_check/` (01-ride-collage-mf · 02-mount-battle-male · 03-mount-battle-female · 04-mount-field-clean · 05-status-preview-female · 06-mount-field-mobile-female · 07-mount-battle-mobile-female)
+
+---
+
 ## 🎨 v4.3 — 전 계열 귀여운 오리지널 펫 일러스트 17종 + 탑승 모습·모션 전면 개편
 
 - **🖼 계열별 전용 페트 일러스트 `assets/pets/*.png` 17종** (승인 시안 3 + 신규 14 · 흰 배경 제거 RGBA · 최대 400px 최적화 · 총 약 4.1MB)

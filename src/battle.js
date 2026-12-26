@@ -356,22 +356,23 @@
       el.dataset.uid = u.uid;
       el.style.left = pp.x + 'px'; el.style.top = pp.y + 'px';
       el.style.setProperty('--zy', String(Math.round(pp.y)));
-      /* v4.3: 탑승 유닛 그림자는 주인공이 아닌 탈것 실루엣으로 연동 */
-      const shImg = (u.isHero && u.mounted && u.mount) ? ((D.SPECIES[u.mount.spId] || {}).img || u.img) : u.img;
+      /* v4.4: 탑승 유닛 — 남/여 3/4 뒷모습 일체형 스프라이트(주인공+탈것이 한 장)로 통일 */
+      const gd = (P.G && P.G.gender) || 'm';
+      const isMountedHero = !!(u.isHero && u.mounted && u.mount && !u.emoji);
+      const rideSrc = isMountedHero ? D.rideSprite(u.mount.spId, gd) : null;
+      const rideTint = isMountedHero ? D.softTint((D.SPECIES[u.mount.spId] || {}).tint) : null;
+      /* 탑승 유닛 그림자도 같은 일체형 실루엣으로 연동 */
+      const shImg = rideSrc || u.img;
       const sh = u.emoji
         ? `<div class="u-sh"><i class="u-shblob"></i></div>`
         : `<div class="u-sh"><img src="${shImg}" alt=""></div>`;
       let art;
       if (u.emoji) art = `<div class="u-emoji">${u.emoji}</div>`;
-      else if (u.isHero && u.mounted && u.mount) {
-        /* v4.3: 탑승 계열 전용 일러스트 + 계열별 좌석(안장)·접촉 그림자·라이더 클립 */
-        const mSp = D.SPECIES[u.mount.spId] || {};
+      else if (rideSrc) {
+        /* v4.4: 일체형 탑승 스프라이트 — 갈색 접시 안장·좌석 클립 제거.
+           (v4.0 회귀 호환을 위해 u-mount-img / mount-rider 클래스명은 유지) */
         const rp = D.rideArt(u.mount.spId);
-        const mImg = mSp.img || BACK_PET[u.mount.el] || 'assets/back_pet_earth.png';
-        const mTint = mSp.tint || 'none';
-        const wrapStyle = `--rmh:${rp.mh}px;--rrh:${rp.rh}px;--sx:${(rp.sx * 100).toFixed(1)}%;--sy:${(rp.sy * 100).toFixed(1)}%;--sink:${rp.sink}`;
-        el.style.setProperty('--rideTop', Math.max(0, Math.ceil(rp.rh * (1 - rp.sink) - rp.mh * rp.sy) + 3) + 'px');
-        art = `<div class="u-mount-wrap" style="${wrapStyle}"><img class="u-mount-img ${mSp.tint ? 'tinted' : ''}" src="${mImg}" style="--tint:${mTint}" alt=""><i class="u-seat-sh"></i><i class="u-saddle"></i><img class="u-img mount-rider ${u.tint ? 'tinted' : ''}" src="${u.img}" alt=""><i class="u-saddle-front"></i></div>`;
+        art = `<img class="u-img u-mount-img mount-rider ride-sprite${rideTint ? ' tinted' : ''}" src="${rideSrc}" style="--rbh:${rp.bh}px;${rideTint ? `--tint:${rideTint};` : ''}" alt="">`;
       } else {
         art = `<img class="u-img ${u.tint ? 'tinted' : ''}" src="${u.img}" alt="" ${u.tint ? `style="--tint:${u.tint}"` : ''}>`;
       }
@@ -1070,8 +1071,8 @@
         P.G.riding = null; target.mount = null; target.mounted = false;
         if (target.el$) {
           target.el$.classList.remove('mounted', 'mland', 'dashing');
-          /* v4.3: 낙마 시 탈것·안장 아트를 걷어내고 주인공 단독 스프라이트로 복귀 */
-          const mw = target.el$.querySelector('.u-mount-wrap');
+          /* v4.4: 낙마 시 일체형 탑승 스프라이트를 걷어내고 주인공 단독 스프라이트로 복귀 */
+          const mw = target.el$.querySelector('.ride-sprite');
           if (mw) mw.outerHTML = `<img class="u-img" src="${target.img}" alt="">`;
         }
         if (P.UI) P.UI.toast(`💥 ${m.name}이(가) 쓰러져 낙마했어요!`);
