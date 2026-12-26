@@ -21,6 +21,7 @@
   - 전투(`battle.js` + `main.css`): 탑승 계열 전용 일러스트 · 안장 패드/앞 띠/접촉 그림자 · 라이더 clip-path sink · 탈것 호흡 + 라이더 지연 바운스 · 공격 돌진 시 기울기·착지 들썩(`mland`)·피격 흔들림 · 그림자도 탈것 실루엣으로 연동 · 낙마 시 주인공 단독 스프라이트 복귀
   - 상태창·인벤토리 탑승 미리보기도 같은 좌석 변수(`.ride-stage`)로 앉아 타는 모습 통일
 - 검증: `primordia_check/v43_art_check.py` **30 PASS / 0 FAIL** (PC 1280×720 + 모바일 390×844) · 회귀 `v42_dex_check` 81/81 · `v421_freeze_check` 19/19 · `v422_autoheal_check` 43/43 · `v41_check` 123/123 · `v40_check` 145/145 · `e2e_v3` 117/117 · 스크린샷 `/workspace/primordia_v43_check/` (01-family-collage · 02-dex-grid-new-art · 03-battle-new-pets · 04-mount-field · 05-mount-battle)
+- **🔄 v4.3.1 — 캐시 버스팅**: `index.html`의 `styles/main.css`·`src/*.js` 10개에 `?v=4.3.1` 쿼리 + `<meta http-equiv="Cache-Control" content="no-cache">` 추가(GitHub Pages `max-age=600` 캐시로 iOS Safari가 이전 JS/CSS를 쓰던 문제 해결). 새 주소: <https://shaowhunter.github.io/-PRIMORDIA-/?v=4.3.1>
 
 ---
 
