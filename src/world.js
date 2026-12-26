@@ -540,7 +540,8 @@
     { id: 'chief', name: '족장', prop: 'feather', gender: 'm', tint: 'hue-rotate(205deg) saturate(.58) brightness(.98)', color: '#c58bff', tx: 12.0, ty: 28.4 },
     { id: 'keeper', name: '우리지기', prop: 'hat', gender: 'm', tint: 'hue-rotate(140deg) saturate(.55) brightness(1.06)', color: '#6cc4f2', tx: 33.0, ty: 28.4 },
     { id: 'spiritking', name: '정령왕', prop: 'orb', gender: 'f', tint: 'hue-rotate(260deg) saturate(.8) brightness(1.1)', color: '#ffd35e', tx: 24.5, ty: 10.0 },
-    { id: 'botkeeper', name: '사냥봇 관리인', prop: 'antenna', gender: 'm', tint: 'hue-rotate(170deg) saturate(1.15) brightness(1.06)', color: '#7fe6c6', tx: 36.4, ty: 12.4 }
+    { id: 'botkeeper', name: '사냥봇 관리인', prop: 'antenna', gender: 'm', tint: 'hue-rotate(170deg) saturate(1.15) brightness(1.06)', color: '#7fe6c6', tx: 36.4, ty: 12.4 },
+    { id: 'farmer', name: '농부 토토', prop: 'hat', gender: 'm', tint: 'hue-rotate(60deg) saturate(1.0) brightness(1.02)', color: '#c8b44a', tx: 18.4, ty: 23.6 }
   ];
   const VILLAGE_BOTS = [
     { botId: 'bot_complete', tx: 35.6, ty: 14.6 }, { botId: 'bot_speed', tx: 37.0, ty: 14.6 },
@@ -751,10 +752,33 @@
   }
   function makeWild(s, p) {
     const def = s.def;
+    const zone = (P.app && P.app.captureZone && P.app.captureZone.map === s.id && D.SPECIES[P.app.captureZone.sp]) ? P.app.captureZone : null;
+    let sp, lv;
+    if (zone && Math.random() < 0.62) { sp = zone.sp; lv = Math.random() < 0.75 ? 1 : rollAreaLevel(def); }
+    else {
+      sp = U.weightedPick(def.pool, def.weights);
+      /* v4.0: 모든 사냥터에 Lv.1 베이비 야생 개체가 실제로 출현 */
+      lv = Math.random() < (def.babyRate || 0.12) ? 1 : rollAreaLevel(def);
+    }
     return {
-      id: U.uid(), sp: U.weightedPick(def.pool, def.weights), lv: rollAreaLevel(def),
+      id: U.uid(), sp, lv,
       x: p.x, y: p.y, hx: p.x, hy: p.y, tx: p.x, ty: p.y, speed: 34, think: 0, moving: false, face: 1, boss: false, r: 15, bob: Math.random() * 6
     };
+  }
+  /** v4.0: 포획 이동으로 도착한 구역 — 목표 종족 Lv.1 베이비 개체를 확실히 배치 */
+  function applyCaptureZone(s) {
+    const z = P.app && P.app.captureZone;
+    if (!z || z.map !== s.id || !D.SPECIES[z.sp]) return 0;
+    let have = s.wilds.filter(w => !w.boss && w.sp === z.sp && w.lv === 1).length;
+    if (have >= 2) return 0;
+    let made = 0;
+    for (const w of s.wilds) {
+      if (w.boss || (w.sp === z.sp && w.lv === 1)) continue;
+      w.sp = z.sp; w.lv = 1; made++; have++;
+      if (have >= 2) break;
+    }
+    while (have < 2) { const p = randomWalkableTile(s); if (!p) break; const w = makeWild(s, p); w.sp = z.sp; w.lv = 1; s.wilds.push(w); have++; made++; }
+    return made;
   }
   function makeBoss(s, b) {
     return { id: 'boss_' + b.sp, sp: b.sp, lv: b.lv, x: b.x * TILE, y: b.y * TILE, hx: b.x * TILE, hy: b.y * TILE, tx: b.x * TILE, ty: b.y * TILE, speed: 22, think: 0, moving: false, face: 1, boss: true, r: 36, bob: 0 };
@@ -1460,6 +1484,9 @@
       CX.fillText('👑', w.x, w.y - h - 16);
       drawLabel(sp.name + ' Lv.' + w.lv, w.x, w.y - h - 34, { size: 14, color: '#8a3a1c' });
       CX.textAlign = 'start'; CX.textBaseline = 'alphabetic';
+    } else if (w.lv <= 1) {
+      /* v4.0: Lv.1 베이비 야생 개체 — 반짝 별 배지 */
+      drawLabel('★ ' + sp.name + ' Lv.1', w.x, w.y - h - 10, { size: 11, color: '#2f6a2a', bg: 'rgba(240,255,228,.95)', border: 'rgba(70,130,60,.75)' });
     }
   }
   function drawHeroAt(x, y, face, now, opts) {
@@ -1642,6 +1669,8 @@
     Player.fol.x = px; Player.fol.y = py; Player.region = id; Player.encGauge = 0; Player.grace = 1.6;
     Player.portalLock = 1.8; Player.moving = false; Player.keys.clear();
     cam.x = px; cam.y = py - 16;
+    /* v4.0: 포획 구역이면 도착한 맵에 목표 종족 Lv.1 베이비를 확실히 배치 */
+    if (P.app && P.app.captureZone && P.app.captureZone.map === id) applyCaptureZone(s);
     if (g) { g.x = Math.round(px); g.y = Math.round(py); }
     // 안전지대(마을)에 들어오면 제자리 자동사냥은 자동 OFF
     if (s.def.safe && P.app && P.app.autoHunt && P.Battle) P.Battle.setAutoHunt(false);
@@ -1659,12 +1688,14 @@
     enterMap(p.to, { x: p.at[0] * TILE, y: p.at[1] * TILE });
     if (P.UI && P.UI.wipe) await P.UI.wipe(false);
   }
-  async function warpTo(mapId) {
+  async function warpTo(mapId, pos) {
     if (!D.MAPS[mapId]) return;
     if (P.UI && P.UI.wipe) await P.UI.wipe(true);
     if (P.sfx) P.sfx.warp();
-    const sp = D.MAPS[mapId].spawn;
-    enterMap(mapId, { x: sp[0] * TILE, y: sp[1] * TILE });
+    let x, y;
+    if (pos && Number.isFinite(pos.x) && Number.isFinite(pos.y)) { x = pos.x; y = pos.y; }
+    else { const sp = D.MAPS[mapId].spawn; x = sp[0] * TILE; y = sp[1] * TILE; }
+    enterMap(mapId, { x, y });
     if (P.UI && P.UI.wipe) await P.UI.wipe(false);
   }
 
@@ -1796,6 +1827,7 @@
       else if (id === 'chief') P.UI.openQuests();
       else if (id === 'spiritking') P.UI.openRebirth();
       else if (id === 'botkeeper') P.UI.openBots();
+      else if (id === 'farmer') P.UI.openQuestLine ? P.UI.openQuestLine() : P.UI.openQuests();
     }
   }
   function goToIx(ix) {

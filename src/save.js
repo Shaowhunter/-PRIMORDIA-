@@ -34,14 +34,25 @@
       hp: 0, mp: 0,
       stones: 150, fame: 0, contribution: 0, claimed: {},
       inv: { lasso: 4, lasso2: 0, lasso3: 0, meat: 2, mpfruit: 1, loyaltyFeed: 1, lure: 1, warpFeather: 0, apple: 0 },
-      mats: {}, items: [], equip: { weapon: null, armor: null, helmet: null, charm: null },
+      mats: {}, items: [],
+      equip: { weapon: null, armor: null, helmet: null, charm: null, earring: null, necklace: null, ring: null, belt: null },
       party: [], lineup: [], box: [], dex: emptyDex(),
       quest: null, questCount: 0,
       lureLeft: 0, riding: null,
       map: 'village', x: D.MAPS.village.spawn[0] * 48, y: D.MAPS.village.spawn[1] * 48,
       visited: { village: true },
       playtime: 0, createdAt: Date.now(), savedAt: Date.now(),
-      cfg: { sound: true }, flags: {}
+      cfg: { sound: true, bs: Object.assign({}, D.BATTLE_SETTINGS_DEFAULT) }, flags: {},
+      statPresets: defaultStatPresets(), qline: null, autoStat: false, activePreset: 1
+    };
+  }
+  function defaultStatPresets() {
+    /* v4.0 스탯 프리셋 [1]~[4] 초기값 (가중치 합 10) */
+    return {
+      1: { hp: 0, atk: 10, def: 0, spd: 0 },
+      2: { hp: 0, atk: 7, def: 0, spd: 3 },
+      3: { hp: 7, atk: 0, def: 3, spd: 0 },
+      4: { hp: 3, atk: 4, def: 2, spd: 1 }
     };
   }
   function normalize(s) {
@@ -51,47 +62,59 @@
     out.alloc = Object.assign({ hp: 0, atk: 0, def: 0, spd: 0 }, s.alloc || {});
     out.rbStats = Object.assign({ hp: 0, atk: 0, def: 0, spd: 0 }, s.rbStats || {});
     out.inv = Object.assign({}, def.inv, s.inv || {});
-    out.equip = Object.assign({ weapon: null, armor: null, helmet: null, charm: null }, s.equip || {});
+    out.equip = Object.assign({ weapon: null, armor: null, helmet: null, charm: null, earring: null, necklace: null, ring: null, belt: null }, s.equip || {});
     out.dex = Object.assign(emptyDex(), s.dex || {});
     D.SPECIES_LIST.forEach(id => { if (!out.dex[id]) out.dex[id] = { seen: 0, caught: 0, best: null }; });
     out.mats = s.mats && typeof s.mats === 'object' ? s.mats : {};
     out.items = Array.isArray(s.items) ? s.items : [];
+    out.items.forEach(it => { if (!it.bag) it.bag = 1; });
     out.party = Array.isArray(s.party) ? s.party.filter(p => p && D.SPECIES[p.sp]) : [];
     out.box = Array.isArray(s.box) ? s.box.filter(p => p && D.SPECIES[p.sp]) : [];
     out.lineup = Array.isArray(s.lineup) ? s.lineup.filter(l => l && (l.t === 'bot' ? D.BOT_MAP[l.id] : out.party.some(p => p.id === l.id))) : [];
-    out.lv = U.clamp(Math.floor(out.lv || 1), 1, D.MAX_LV);
+    out.rb = U.clamp(out.rb || 0, 0, D.MAX_REBIRTH);
+    out.lv = U.clamp(Math.floor(out.lv || 1), 1, D.maxHeroLv(out.rb));
     out.exp = Math.max(0, out.exp || 0);
     out.statPts = Math.max(0, out.statPts || 0);
-    out.rb = U.clamp(out.rb || 0, 0, D.MAX_REBIRTH);
     out.stones = Math.max(0, Math.floor(out.stones || 0));
     out.contribution = Math.max(0, out.contribution || 0);
     out.fame = Math.max(0, out.fame || 0);
     if (!Array.isArray(out.attr) || !M.validAttr(out.attr)) out.attr = [0, 0, 10, 0];
     out.visited = Object.assign({ village: true }, s.visited || {});
     out.cfg = Object.assign({ sound: true }, s.cfg || {});
+    out.cfg.bs = Object.assign({}, D.BATTLE_SETTINGS_DEFAULT, (s.cfg && s.cfg.bs) || {});
+    out.flags = Object.assign({}, s.flags || {});
+    out.statPresets = Object.assign(defaultStatPresets(), s.statPresets || {});
+    /* v4.0: 레벨업 자동 분배 토글 + 활성 프리셋(1~4 또는 추천 빌드 id) — 기존 세이브 호환 기본값 */
+    out.autoStat = !!s.autoStat;
+    out.activePreset = (typeof s.activePreset === 'string' && !Number.isFinite(+s.activePreset)) ? s.activePreset : U.clamp(+s.activePreset || 1, 1, 4);
     if (!D.MAPS[out.map]) out.map = 'village';
-    out.party.forEach(p => { // 펫 체력/내구 보정
+    const fixPet = p => {
       const st = M.petStats(p);
       p.loyalty = p.loyalty == null ? 65 : U.clamp(p.loyalty, 0, 100);
-      p.hp = U.clamp(Number.isFinite(p.hp) ? p.hp : st.maxHp, 0, st.maxHp);
-      p.mp = U.clamp(Number.isFinite(p.mp) ? p.mp : st.maxMp, 0, st.maxMp);
       p.ride = U.clamp(p.ride || 0, 0, 4);
       p.rb = U.clamp(p.rb || 0, 0, D.MAX_PET_RB);
+      /* v4.0: caughtLv 없는 기존 펫은 1(Lv.1 육성)로 안전 기본값 */
+      p.caughtLv = U.clamp(p.caughtLv == null ? 1 : (p.caughtLv | 0), 1, D.maxPetLv(p));
+      p.lv = U.clamp(Math.floor(p.lv || 1), 1, D.maxPetLv(p));
       p.bonus = U.clamp(p.bonus || 0, 0, D.MAX_BONUS_FRUIT);
-    });
-    out.box.forEach(p => {
-      const st = M.petStats(p);
-      p.loyalty = p.loyalty == null ? 65 : U.clamp(p.loyalty, 0, 100);
-      p.hp = U.clamp(Number.isFinite(p.hp) ? p.hp : st.maxHp, 0, st.maxHp);
-      p.mp = U.clamp(Number.isFinite(p.mp) ? p.mp : st.maxMp, 0, st.maxMp);
-      p.ride = U.clamp(p.ride || 0, 0, 4);
-      p.rb = U.clamp(p.rb || 0, 0, D.MAX_PET_RB);
-      p.bonus = U.clamp(p.bonus || 0, 0, D.MAX_BONUS_FRUIT);
-    });
+      const st2 = M.petStats(p);
+      p.hp = U.clamp(Number.isFinite(p.hp) ? p.hp : st2.maxHp, 0, st2.maxHp);
+      p.mp = U.clamp(Number.isFinite(p.mp) ? p.mp : st2.maxMp, 0, st2.maxMp);
+    };
+    out.party.forEach(fixPet);
+    out.box.forEach(fixPet);
+    /* v4.0: 초기 기본 동행 봇 1명 — 사용자가 봇을 직접 손대지 않은 세이브에만 적용 */
+    if (!out.flags.botManual) {
+      const botIdx = out.lineup.map((l, i) => l.t === 'bot' ? i : -1).filter(i => i >= 0);
+      if (botIdx.length === 0 && out.lineup.length < D.LINEUP_MAX) out.lineup.push({ t: 'bot', id: D.DEFAULT_BOT });
+      else if (botIdx.length > 1) out.lineup = out.lineup.filter((l, i) => l.t !== 'bot' || i === botIdx[0]);
+    }
+    if (out.riding && !out.lineup.some(l => l.t === 'pet' && l.id === out.riding)) out.riding = null;
     const hs = M.heroStats(out);
     out.hp = U.clamp(Number.isFinite(out.hp) ? out.hp : hs.maxHp, 0, hs.maxHp);
     out.mp = U.clamp(Number.isFinite(out.mp) ? out.mp : hs.maxMp, 0, hs.maxMp);
     if (!Number.isFinite(out.x) || !Number.isFinite(out.y)) { out.x = D.MAPS[out.map].spawn[0] * 48; out.y = D.MAPS[out.map].spawn[1] * 48; }
+    if (P.Quest && P.Quest.normalize) P.Quest.normalize(out);
     return out;
   }
 
@@ -143,13 +166,15 @@
   /* ---------------- 새 게임 시작 ---------------- */
   function startNewGame(name, gender, attr, starterId, slot) {
     const sv = defaultSave(name, gender, attr);
-    const pet = M.makePet(starterId, 1, { minGrade: 'B' });
+    const pet = M.makePet(starterId, 1, { minGrade: 'B', caughtLv: 1 });
     sv.party = [pet];
-    sv.lineup = [{ t: 'pet', id: pet.id }];
+    /* v4.0: 초기 동행 AI 봇은 1명만 (나머지는 기능 → 동행(봇)에서 추가 ON/OFF) */
+    sv.lineup = [{ t: 'pet', id: pet.id }, { t: 'bot', id: D.DEFAULT_BOT }];
     sv.dex[starterId] = { seen: 1, caught: 1, best: pet.grade };
     sv.equip.weapon = { iid: U.uid(), slot: 'weapon', kind: 'axe', name: '돌도끼', tier: 1, grade: 'C', enh: 0, el: null, spell: null };
     const hs = M.heroStats(sv); sv.hp = hs.maxHp; sv.mp = hs.maxMp;
     sv.map = 'village'; sv.x = D.MAPS.village.spawn[0] * 48; sv.y = D.MAPS.village.spawn[1] * 48;
+    if (P.Quest && P.Quest.normalize) P.Quest.normalize(sv);
     P.G = sv;
     activeSlot = slot == null ? firstEmptySlot() : slot;
     lsSet(ACTIVE_KEY, activeSlot);
@@ -158,31 +183,62 @@
     return sv;
   }
 
+  /* ---------------- v4.0 스탯 가중치 / 레벨업 자동 분배 ---------------- */
+  function statWeightsFor(g) {
+    const ap = g.activePreset;
+    if (typeof ap === 'string' && !Number.isFinite(+ap)) {
+      const b = (D.BUILD_PRESETS || []).find(x => x.id === ap); if (b) return b.weights;
+    }
+    const slot = U.clamp(+ap || 1, 1, 4);
+    const w = g.statPresets && g.statPresets[slot];
+    return w || { hp: 1, atk: 1, def: 1, spd: 1 };
+  }
+  /** 현재 활성 프리셋 비율로 남은 스탯 포인트를 100% 자동 분배 */
+  function autoSpendStats(g) {
+    if (!g || !g.autoStat || !(g.statPts > 0)) return 0;
+    const w = statWeightsFor(g);
+    const order = [];
+    ['hp', 'atk', 'def', 'spd'].forEach(k => { for (let i = 0; i < Math.max(0, Math.round(w[k] || 0)); i++) order.push(k); });
+    if (!order.length) return 0;
+    let n = 0, i = 0;
+    while (g.statPts > 0 && n < 100000) {
+      const k = order[i % order.length]; i++;
+      g.alloc[k] += 1; g.statPts -= 1;
+      if (k === 'hp') g.hp = Math.min(M.heroStats(g).maxHp, (g.hp || 0) + 4);
+      n++;
+    }
+    return n;
+  }
+
   /* ---------------- 성장 ---------------- */
   function gainHeroExp(amount) {
     const g = P.G; const events = [];
-    if (g.lv >= D.MAX_LV) return events;
+    const cap = D.maxHeroLv(g.rb);
+    if (g.lv >= cap) return events;
     g.exp += Math.max(0, Math.round(amount));
-    while (g.lv < D.MAX_LV && g.exp >= M.heroExpNeed(g.lv)) {
+    while (g.lv < cap && g.exp >= M.heroExpNeed(g.lv)) {
       g.exp -= M.heroExpNeed(g.lv);
       g.lv++;
       g.statPts += 3;
       events.push({ lv: g.lv, pts: 3 });
     }
-    if (g.lv >= D.MAX_LV) g.exp = 0;
+    if (g.lv >= cap) g.exp = 0;
+    /* v4.0: 레벨업 자동 분배 ON이면 획득한 스탯 포인트를 활성 프리셋 비율대로 즉시 분배 */
+    if (events.length && g.autoStat) autoSpendStats(g);
     return events;
   }
   function gainPetExp(pet, amount) {
     const events = [];
-    if (!pet || pet.lv >= D.MAX_PET_LV) return events;
+    const cap = D.maxPetLv(pet);
+    if (!pet || pet.lv >= cap) return events;
     pet.exp = (pet.exp || 0) + Math.max(0, Math.round(amount));
-    while (pet.lv < D.MAX_PET_LV && pet.exp >= M.petExpNeed(pet.lv)) {
+    while (pet.lv < cap && pet.exp >= M.petExpNeed(pet.lv)) {
       pet.exp -= M.petExpNeed(pet.lv);
       const prev = pet.lv; pet.lv++;
       const from = M.evoStage(prev), to = M.evoStage(pet.lv);
       events.push({ lv: pet.lv, evo: to !== from ? to : null });
     }
-    if (pet.lv >= D.MAX_PET_LV) pet.exp = 0;
+    if (pet.lv >= cap) pet.exp = 0;
     return events;
   }
   function addStones(n) { P.G.stones = Math.max(0, Math.floor((P.G.stones || 0) + n)); }
@@ -231,7 +287,7 @@
   }
 
   /* ---------------- 장비 ---------------- */
-  function addItem(item) { P.G.items.push(item); return item; }
+  function addItem(item) { if (!item.bag) item.bag = 1; P.G.items.push(item); return item; }
   function equipItem(iid) {
     const g = P.G; const it = g.items.find(x => x.iid === iid); if (!it) return false;
     const cur = g.equip[it.slot];
@@ -352,7 +408,8 @@
   /** 펫 지급 (파티 → 우리 순) */
   function givePet(spId, lv, minGrade, opts) {
     const g = P.G;
-    const p = M.makePet(spId, U.clamp(lv || 1, 1, D.MAX_PET_LV), Object.assign({ minGrade: minGrade || null }, opts || {}));
+    const o = Object.assign({ minGrade: minGrade || null, caughtLv: 1 }, opts || {});
+    const p = M.makePet(spId, U.clamp(lv || 1, 1, D.maxPetLv(o)), o);
     g.dex[spId].seen = Math.max(1, g.dex[spId].seen || 0);
     g.dex[spId].caught = (g.dex[spId].caught || 0) + 1;
     if (!g.dex[spId].best || M.gradeRank(p.grade) < M.gradeRank(g.dex[spId].best)) g.dex[spId].best = p.grade;
@@ -366,6 +423,7 @@
 
   P.Save = {
     SLOT_N, defaultSave, normalize, slotMeta, listSlots, hasAnySave, getActiveSlot, setActiveSlot,
+    statWeightsFor, autoSpendStats,
     loadSlot, firstEmptySlot, saveNow, autosave, deleteSlot, exportCode, importCode, startNewGame,
     gainHeroExp, gainPetExp, addStones, addMat, countMat, highestMatGrade, takeMats, matList, addItem, equipItem, unequip,
     questGenerate, questProgressValue, questComplete, questKill, questCapture, claimQuest, pendingMilestones, claimMilestone, givePet

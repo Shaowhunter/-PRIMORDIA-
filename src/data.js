@@ -74,8 +74,251 @@
       drops: ['aqua', 'hide', 'steel'], exp: 220, stones: 150
     }
   };
-  const SPECIES_LIST = ['earth', 'water', 'fire', 'wind', 'rex', 'brachio', 'steelrex', 'leviathan'];
+  /* ---------------- v4.0 오리지널 페트 도감 확장 (계열 Archetype 기반) ----------------
+     100% 태초기 오리지널 이름·설명·스킬. "오형제/갑각/랩터" 같은 계열 구조와 성장 수치대만 클래식 감성으로 참고. */
+  const FAMILIES = {
+    classic:    { id: 'classic',    name: '초원형',   icon: '🌾', order: 0 },
+    ohyeongje:  { id: 'ohyeongje',  name: '오형제류', icon: '🦖', order: 1, capture: true, sub: '오형제 계열' },
+    crustacean: { id: 'crustacean', name: '갑각류',   icon: '🦀', order: 2, capture: true, sub: '돌북이 계열' },
+    raptor:     { id: 'raptor',     name: '랩터류',   icon: '🦅', order: 3, capture: true, sub: '맹금 계열' },
+    ptero:      { id: 'ptero',      name: '익룡류',   icon: '🦇', order: 4, capture: true, sub: '익룡 계열' },
+    serpent:    { id: 'serpent',    name: '수룡류',   icon: '🐉', order: 5, capture: true, sub: '수룡 계열' },
+    beast:      { id: 'beast',      name: '호랑이류', icon: '🐯', order: 6, capture: true, sub: '호랑이 계열' },
+    guardian:   { id: 'guardian',   name: '수호짐승', icon: '🐲', order: 7, capture: true, sub: '4대 수호짐승' },
+    aegis:      { id: 'aegis',      name: '수호공룡', icon: '🛡', order: 8, capture: true, sub: '6환생 수호공룡' },
+    raid:       { id: 'raid',       name: '레이드',   icon: '👑', order: 9 }
+  };
+  const CAPTURE_FAMILIES = ['ohyeongje', 'crustacean', 'raptor', 'ptero', 'serpent', 'beast', 'guardian', 'aegis'];
+  const NEW_SPECIES = {
+    /* ---- 오형제(전사공룡) 계열 5종: S급 총성장 ~4.8~5.0 · 진화 성장 +0.48 → ~5.42~5.46 ---- */
+    oh_earth: {
+      name: '바위오형', img: 'assets/pet_earth.png', el: 'earth', attr: [10, 0, 0, 0], role: '대지 전사', family: 'ohyeongje', rare: false, tier: 2,
+      tint: 'hue-rotate(-16deg) saturate(1.2) brightness(1.02)', evoGrowth: [0.23, 0.23],
+      desc: '오형제의 맏이. 묵직한 바위 주먹으로 적의 진형을 부순다.',
+      base: { hp: 60, atk: 11, def: 13, spd: 8 }, gr: { hp: 1.42, atk: 0.92, def: 1.36, spd: 0.52 },
+      skill: { name: '대지강타', mp: 10, kind: 'damage', power: 1.86, el: 'earth', aoe: false, desc: '대지를 울리는 주먹으로 적 1명에게 큰 대지 피해를 입힌다.' },
+      drops: ['stone', 'bone'], exp: 34, stones: 14,
+      zone: { map: 'cave2', x: 14, y: 16, name: '속삭임 소동굴 2층 · 서쪽 석벽', lv: 30 }
+    },
+    oh_fire: {
+      name: '화염오형', img: 'assets/pet_fire.png', el: 'fire', attr: [0, 0, 10, 0], role: '화염 전사', family: 'ohyeongje', rare: false, tier: 2,
+      tint: 'hue-rotate(-8deg) saturate(1.25) brightness(1.02)', evoGrowth: [0.23, 0.23],
+      desc: '오형제의 불꽃 막내. 타오르는 발톱으로 적을 몰아붙인다.',
+      base: { hp: 52, atk: 15, def: 9, spd: 10 }, gr: { hp: 1.18, atk: 1.40, def: 0.92, spd: 0.72 },
+      skill: { name: '불꽃강타', mp: 11, kind: 'damage', power: 1.90, el: 'fire', aoe: false, desc: '불꽃을 두른 일격으로 적 1명에게 강렬한 불 피해를 입힌다.' },
+      drops: ['flame', 'bone'], exp: 34, stones: 14,
+      zone: { map: 'raid', x: 19, y: 21, name: '고대 용암·기계 제단 · 서쪽 용암둑', lv: 80 }
+    },
+    oh_water3fire7: {
+      name: '물불오형', img: 'assets/pet_water.png', el: 'water', attr: [0, 3, 7, 0], role: '증기 전사', family: 'ohyeongje', rare: false, tier: 2,
+      tint: 'hue-rotate(-30deg) saturate(1.3) brightness(1.04)', evoGrowth: [0.23, 0.23],
+      desc: '물과 불을 함께 다루는 오형제. 뿌연 수증기로 시야를 가린다.',
+      base: { hp: 54, atk: 14, def: 10, spd: 9 }, gr: { hp: 1.24, atk: 1.26, def: 1.02, spd: 0.70 },
+      skill: { name: '증기폭발', mp: 11, kind: 'damage', power: 1.86, el: 'water', aoe: false, desc: '끓어오른 수증기를 터뜨려 적 1명에게 물 피해를 입힌다.' },
+      drops: ['aqua', 'flame'], exp: 34, stones: 14,
+      zone: { map: 'crystal', x: 14, y: 12, name: '깊은 수정 산호 던전 · 서쪽 수정굴', lv: 50 }
+    },
+    oh_fire5wind5: {
+      name: '불바람오형', img: 'assets/pet_fire.png', el: 'wind', attr: [0, 0, 5, 5], role: '회오리 전사', family: 'ohyeongje', rare: false, tier: 2,
+      tint: 'hue-rotate(70deg) saturate(1.1) brightness(1.04)', evoGrowth: [0.23, 0.23],
+      desc: '불꽃과 바람을 섞어 회오리를 만드는 오형제. 순발력이 빠르다.',
+      base: { hp: 48, atk: 14, def: 8, spd: 13 }, gr: { hp: 1.10, atk: 1.28, def: 0.84, spd: 1.00 },
+      skill: { name: '회오리불꽃', mp: 11, kind: 'damage', power: 1.80, el: 'wind', aoe: false, desc: '불꽃 회오리를 일으켜 적 1명에게 바람 피해를 입힌다.' },
+      drops: ['gale', 'flame'], exp: 34, stones: 14,
+      zone: { map: 'crystal', x: 42, y: 22, name: '깊은 수정 산호 던전 · 동쪽 산호터', lv: 60 }
+    },
+    oh_fire2wind8: {
+      name: '돌풍오형', img: 'assets/pet_wind.png', el: 'wind', attr: [0, 0, 2, 8], role: '돌풍 전사', family: 'ohyeongje', rare: false, tier: 2,
+      tint: 'hue-rotate(-25deg) saturate(1.15) brightness(1.04)', evoGrowth: [0.23, 0.23],
+      desc: '오형제 중 가장 빠르다. 돌풍처럼 적에게 파고들어 연격을 퍼붓는다.',
+      base: { hp: 44, atk: 13, def: 8, spd: 15 }, gr: { hp: 1.00, atk: 1.20, def: 0.82, spd: 1.20 },
+      skill: { name: '폭풍돌격', mp: 11, kind: 'damage', power: 1.76, el: 'wind', aoe: false, desc: '돌풍을 가르는 돌격으로 적 1명에게 바람 피해를 입힌다.' },
+      drops: ['gale', 'hide'], exp: 34, stones: 14,
+      zone: { map: 'raid', x: 40, y: 14, name: '고대 용암·기계 제단 · 동쪽 기계탑', lv: 90 }
+    },
+    /* ---- 갑각(돌북이) 계열 ---- */
+    crab_rock: {
+      name: '돌갑옷', img: 'assets/pet_earth.png', el: 'earth', attr: [10, 0, 0, 0], role: '갑각 탱커', family: 'crustacean', rare: false, tier: 1,
+      tint: 'hue-rotate(160deg) saturate(.55) brightness(1.05)',
+      desc: '돌처럼 단단한 등껍질을 두른 갑각류. 밭을 뒤집어 놓는 말썽꾼이기도 하다.',
+      base: { hp: 64, atk: 9, def: 15, spd: 5 }, gr: { hp: 1.45, atk: 0.68, def: 1.42, spd: 0.50 },
+      skill: { name: '껍질박치기', mp: 8, kind: 'damage', power: 1.55, el: 'earth', aoe: false, desc: '단단한 등껍질로 적 1명을 들이받아 대지 피해를 입힌다.' },
+      drops: ['stone', 'hide'], exp: 24, stones: 9,
+      zone: { map: 'meadow', x: 14, y: 16, name: '앞마당 초원 · 서쪽 연못가', lv: 1 }
+    },
+    crab_lava: {
+      name: '용암북이', img: 'assets/pet_earth.png', el: 'fire', attr: [0, 4, 6, 0], role: '갑각 탱커', family: 'crustacean', rare: false, tier: 2,
+      tint: 'hue-rotate(-70deg) saturate(1.5) brightness(1.02)',
+      desc: '등껍질 틈새로 용암이 흐르는 갑각류. 뜨거운 몸으로 적을 밀어낸다.',
+      base: { hp: 62, atk: 12, def: 13, spd: 6 }, gr: { hp: 1.35, atk: 0.95, def: 1.25, spd: 0.55 },
+      skill: { name: '용암껍질', mp: 9, kind: 'damage', power: 1.62, el: 'fire', aoe: false, desc: '달궈진 등껍질로 들이받아 불 피해를 입힌다.' },
+      drops: ['flame', 'stone'], exp: 30, stones: 12,
+      zone: { map: 'cave1', x: 12, y: 12, name: '속삭임 소동굴 1층 · 서쪽 굴', lv: 18 }
+    },
+    /* ---- 랩터(맹금) 계열 ---- */
+    raptor_gale: {
+      name: '질풍랩터', img: 'assets/pet_wind.png', el: 'wind', attr: [0, 0, 0, 10], role: '순발 공격수', family: 'raptor', rare: false, tier: 1,
+      tint: 'hue-rotate(30deg) saturate(1.2) brightness(1.05)',
+      desc: '바람보다 빠른 발톱을 가진 랩터. 선공을 놓치지 않는다.',
+      base: { hp: 36, atk: 13, def: 7, spd: 16 }, gr: { hp: 0.82, atk: 1.10, def: 0.68, spd: 1.50 },
+      skill: { name: '질풍난타', mp: 9, kind: 'damage', power: 1.70, el: 'wind', aoe: false, desc: '바람 같은 연속 발톱으로 적 1명을 할퀸다.' },
+      drops: ['gale', 'bone'], exp: 26, stones: 10,
+      zone: { map: 'meadow', x: 42, y: 30, name: '앞마당 초원 · 동쪽 풀밭', lv: 5 }
+    },
+    raptor_ember: {
+      name: '불꽃맹금', img: 'assets/pet_fire.png', el: 'fire', attr: [0, 0, 7, 3], role: '맹금 공격수', family: 'raptor', rare: false, tier: 2,
+      tint: 'hue-rotate(12deg) saturate(1.3) brightness(1.03)',
+      desc: '불꽃 깃털을 세운 맹금. 공중에서 내리꽂으며 적을 태운다.',
+      base: { hp: 38, atk: 15, def: 7, spd: 14 }, gr: { hp: 0.86, atk: 1.30, def: 0.68, spd: 1.26 },
+      skill: { name: '불꽃강습', mp: 10, kind: 'damage', power: 1.82, el: 'fire', aoe: false, desc: '불꽃을 휘날리며 내리꽂아 불 피해를 입힌다.' },
+      drops: ['flame', 'gale'], exp: 30, stones: 12,
+      zone: { map: 'cave2', x: 36, y: 12, name: '속삭임 소동굴 2층 · 동쪽 통로', lv: 32 }
+    },
+    /* ---- 익룡 계열 ---- */
+    ptero_storm: {
+      name: '폭풍익룡', img: 'assets/pet_wind.png', el: 'wind', attr: [0, 0, 2, 8], role: '전체 공격', family: 'ptero', rare: false, tier: 2,
+      tint: 'hue-rotate(170deg) saturate(1.15) brightness(1.03)',
+      desc: '거대한 날개로 폭풍을 부르는 익룡. 적 전체에 돌풍을 퍼붓는다.',
+      base: { hp: 34, atk: 11, def: 6, spd: 18 }, gr: { hp: 0.78, atk: 0.95, def: 0.62, spd: 1.70 },
+      skill: { name: '돌풍날개', mp: 12, kind: 'damage', power: 1.18, el: 'wind', aoe: true, desc: '거센 날갯짓으로 모든 적에게 바람 피해를 입힌다.' },
+      drops: ['gale', 'hide'], exp: 28, stones: 11,
+      zone: { map: 'cave1', x: 38, y: 15, name: '속삭임 소동굴 1층 · 동쪽 천장굴', lv: 20 }
+    },
+    ptero_night: {
+      name: '밤하늘익룡', img: 'assets/pet_wind.png', el: 'wind', attr: [0, 4, 0, 6], role: '야간 공격', family: 'ptero', rare: false, tier: 2,
+      tint: 'hue-rotate(250deg) saturate(.7) brightness(.86)',
+      desc: '어둠 속을 미끄러지듯 나는 익룡. 높은 순발력으로 적의 빈틈을 노린다.',
+      base: { hp: 36, atk: 11, def: 7, spd: 16 }, gr: { hp: 0.85, atk: 1.00, def: 0.70, spd: 1.50 },
+      skill: { name: '야간비행', mp: 11, kind: 'damage', power: 1.60, el: 'water', aoe: false, desc: '어둠의 활공으로 적 1명에게 물 피해를 입힌다.' },
+      drops: ['aqua', 'gale'], exp: 30, stones: 12,
+      zone: { map: 'crystal', x: 20, y: 30, name: '깊은 수정 산호 던전 · 남서쪽 수정굴', lv: 45 }
+    },
+    /* ---- 수룡 계열 ---- */
+    serp_tide: {
+      name: '물결수룡', img: 'assets/pet_water.png', el: 'water', attr: [0, 10, 0, 0], role: '물결 탱커', family: 'serpent', rare: false, tier: 2,
+      tint: 'hue-rotate(-10deg) saturate(1.15) brightness(1.03)',
+      desc: '잔잔한 물결처럼 유연한 수룡. 물줄기를 쏘아 적을 밀쳐낸다.',
+      base: { hp: 58, atk: 11, def: 11, spd: 8 }, gr: { hp: 1.45, atk: 0.90, def: 1.10, spd: 0.60 },
+      skill: { name: '물대포', mp: 9, kind: 'damage', power: 1.62, el: 'water', aoe: false, desc: '맑은 물줄기를 쏘아 적 1명에게 물 피해를 입힌다.' },
+      drops: ['aqua', 'hide'], exp: 30, stones: 12,
+      zone: { map: 'crystal', x: 40, y: 34, name: '깊은 수정 산호 던전 · 남동쪽 산호호수', lv: 55 }
+    },
+    serp_frost: {
+      name: '서리수룡', img: 'assets/pet_water.png', el: 'water', attr: [4, 6, 0, 0], role: '서리 탱커', family: 'serpent', rare: false, tier: 2,
+      tint: 'hue-rotate(40deg) saturate(.8) brightness(1.12)',
+      desc: '서리 안개를 뿜는 수룡. 차가운 숨결로 적의 발을 묶는다.',
+      base: { hp: 60, atk: 11, def: 12, spd: 7 }, gr: { hp: 1.50, atk: 0.88, def: 1.15, spd: 0.52 },
+      skill: { name: '서리숨결', mp: 10, kind: 'damage', power: 1.65, el: 'water', aoe: false, desc: '차가운 숨결로 적 1명에게 물 피해를 입힌다.' },
+      drops: ['aqua', 'stone'], exp: 30, stones: 12,
+      zone: { map: 'cave2', x: 12, y: 30, name: '속삭임 소동굴 2층 · 남서쪽 굴', lv: 35 }
+    },
+    /* ---- 호랑이(야수) 계열 ---- */
+    tiger_flame: {
+      name: '불호랑', img: 'assets/pet_rex.png', el: 'fire', attr: [0, 0, 10, 0], role: '화염 야수', family: 'beast', rare: false, tier: 2,
+      tint: 'hue-rotate(-24deg) saturate(1.35) brightness(1.0)',
+      desc: '불꽃 갈기를 세운 야수. 날카로운 발톱으로 적의 목덜미를 노린다.',
+      base: { hp: 46, atk: 16, def: 9, spd: 12 }, gr: { hp: 1.05, atk: 1.42, def: 0.85, spd: 0.90 },
+      skill: { name: '화염할퀴', mp: 10, kind: 'damage', power: 1.84, el: 'fire', aoe: false, desc: '불꽃 발톱으로 적 1명을 할퀴어 불 피해를 입힌다.' },
+      drops: ['flame', 'hide'], exp: 32, stones: 13,
+      zone: { map: 'cave2', x: 28, y: 22, name: '속삭임 소동굴 2층 · 중앙 통로', lv: 40 }
+    },
+    tiger_dusk: {
+      name: '황혼호랑', img: 'assets/pet_rex.png', el: 'wind', attr: [0, 0, 4, 6], role: '황혼 야수', family: 'beast', rare: false, tier: 2,
+      tint: 'hue-rotate(240deg) saturate(.85) brightness(.92)',
+      desc: '해 질 녘에만 모습을 드러내는 야수. 그림자처럼 빠르게 덮친다.',
+      base: { hp: 44, atk: 15, def: 8, spd: 14 }, gr: { hp: 1.00, atk: 1.35, def: 0.80, spd: 1.05 },
+      skill: { name: '황혼의 발톱', mp: 11, kind: 'damage', power: 1.80, el: 'wind', aoe: false, desc: '황혼의 그림자처럼 파고들어 바람 피해를 입힌다.' },
+      drops: ['gale', 'hide'], exp: 32, stones: 13,
+      zone: { map: 'crystal', x: 46, y: 10, name: '깊은 수정 산호 던전 · 북동쪽 수정탑', lv: 65 }
+    },
+    /* ---- 4대 수호짐승 (환생 증표) ---- */
+    guard_azure: {
+      name: '청룡 수호수', img: 'assets/pet_brachio.png', el: 'water', attr: [5, 5, 0, 0], role: '4대 수호짐승', family: 'guardian', rare: true, tier: 3,
+      tint: 'hue-rotate(40deg) saturate(1.1) brightness(1.02)',
+      desc: '천지동굴을 지키는 푸른 수호짐승. 엄마의 흔적이 깃든 증표를 지녔다.',
+      base: { hp: 70, atk: 12, def: 14, spd: 7 }, gr: { hp: 1.55, atk: 1.00, def: 1.35, spd: 0.55 },
+      skill: { name: '청람의 포효', mp: 12, kind: 'damage', power: 1.75, el: 'water', aoe: true, desc: '푸른 물결의 포효로 모든 적에게 물 피해를 입힌다.' },
+      drops: ['aqua', 'pearl'], exp: 80, stones: 60,
+      zone: { map: 'cave2', x: 24, y: 10, name: '유리동굴 입구', lv: 80 }
+    },
+    guard_white: {
+      name: '백호 수호수', img: 'assets/pet_rex.png', el: 'wind', attr: [0, 0, 5, 5], role: '4대 수호짐승', family: 'guardian', rare: true, tier: 3,
+      tint: 'hue-rotate(180deg) saturate(.35) brightness(1.18)',
+      desc: '천지동굴의 바람을 다스리는 백호. 바람의 하프 소리를 내는 증표를 지녔다.',
+      base: { hp: 64, atk: 15, def: 11, spd: 11 }, gr: { hp: 1.30, atk: 1.32, def: 1.05, spd: 0.78 },
+      skill: { name: '백호의 돌진', mp: 12, kind: 'damage', power: 1.88, el: 'wind', aoe: false, desc: '질풍 같은 돌진으로 적 1명에게 바람 피해를 입힌다.' },
+      drops: ['gale', 'pearl'], exp: 80, stones: 60,
+      zone: { map: 'cave1', x: 24, y: 10, name: '천지동굴 입구', lv: 80 }
+    },
+    guard_red: {
+      name: '주작 수호수', img: 'assets/pet_wind.png', el: 'fire', attr: [0, 0, 7, 3], role: '4대 수호짐승', family: 'guardian', rare: true, tier: 3,
+      tint: 'hue-rotate(-60deg) saturate(1.5) brightness(1.0)',
+      desc: '벽청동굴의 불씨를 지키는 주작. 물의 여신이 내린 증표를 지녔다.',
+      base: { hp: 62, atk: 16, def: 10, spd: 12 }, gr: { hp: 1.25, atk: 1.40, def: 0.95, spd: 0.85 },
+      skill: { name: '주작의 화염', mp: 12, kind: 'damage', power: 1.90, el: 'fire', aoe: false, desc: '불사조의 불꽃으로 적 1명에게 불 피해를 입힌다.' },
+      drops: ['flame', 'pearl'], exp: 80, stones: 60,
+      zone: { map: 'crystal', x: 28, y: 10, name: '벽청동굴 입구', lv: 80 }
+    },
+    guard_black: {
+      name: '현무 수호수', img: 'assets/pet_brachio.png', el: 'earth', attr: [3, 7, 0, 0], role: '4대 수호짐승', family: 'guardian', rare: true, tier: 3,
+      tint: 'hue-rotate(140deg) saturate(.5) brightness(.72)',
+      desc: '진홍동굴의 어둠을 지키는 현무. 정령의 의식으로 얻는 마지막 증표를 지녔다.',
+      base: { hp: 72, atk: 11, def: 15, spd: 6 }, gr: { hp: 1.60, atk: 0.95, def: 1.35, spd: 0.55 },
+      skill: { name: '현무의 방벽', mp: 10, kind: 'guard', el: 'earth', aoe: false, desc: '단단한 방벽을 세워 피해를 50% 줄이고 아군을 지킨다.' },
+      drops: ['stone', 'pearl'], exp: 80, stones: 60,
+      zone: { map: 'raid', x: 28, y: 10, name: '진홍동굴 입구', lv: 80 }
+    },
+    /* ---- 6환생 수호공룡 4종 (S+ 총성장 ~5.45) ---- */
+    aegis_terra: {
+      name: '태초의 수호룡', img: 'assets/pet_rex.png', el: 'earth', attr: [10, 0, 0, 0], role: '6환생 수호공룡', family: 'aegis', rare: true, tier: 3,
+      tint: 'hue-rotate(35deg) saturate(1.15) brightness(1.06)',
+      desc: '공간의 동굴을 지키는 태초의 대지룡. 세계의 기둥을 등에 지고 있다.',
+      base: { hp: 78, atk: 16, def: 16, spd: 9 }, gr: { hp: 1.60, atk: 1.20, def: 1.40, spd: 0.42 },
+      skill: { name: '태초의 대지', mp: 14, kind: 'damage', power: 1.85, el: 'earth', aoe: true, desc: '대지를 뒤흔들어 모든 적에게 큰 대지 피해를 입힌다.' },
+      drops: ['stone', 'pearl', 'steel'], exp: 150, stones: 120,
+      zone: { map: 'crystal', x: 28, y: 22, name: '공간의 동굴 · 중심 제단', lv: 110 }
+    },
+    aegis_pyro: {
+      name: '원시의 화룡', img: 'assets/pet_rex.png', el: 'fire', attr: [0, 0, 10, 0], role: '6환생 수호공룡', family: 'aegis', rare: true, tier: 3,
+      tint: 'hue-rotate(-20deg) saturate(1.5) brightness(1.0)',
+      desc: '태초의 불씨에서 태어난 화룡. 숨결만으로 대지를 녹인다.',
+      base: { hp: 70, atk: 19, def: 12, spd: 11 }, gr: { hp: 1.45, atk: 1.50, def: 1.15, spd: 0.52 },
+      skill: { name: '원시의 불길', mp: 14, kind: 'damage', power: 1.95, el: 'fire', aoe: false, desc: '원시의 불꽃을 뿜어 적 1명에게 치명적인 불 피해를 입힌다.' },
+      drops: ['flame', 'pearl', 'steel'], exp: 150, stones: 120,
+      zone: { map: 'crystal', x: 40, y: 14, name: '공간의 동굴 · 동쪽 제단', lv: 110 }
+    },
+    aegis_tide: {
+      name: '창해의 수룡', img: 'assets/pet_brachio.png', el: 'water', attr: [0, 10, 0, 0], role: '6환생 수호공룡', family: 'aegis', rare: true, tier: 3,
+      tint: 'hue-rotate(-15deg) saturate(1.2) brightness(1.04)',
+      desc: '끝없는 바다를 품은 수룡. 해일을 일으켜 모든 적을 쓸어버린다.',
+      base: { hp: 80, atk: 15, def: 15, spd: 8 }, gr: { hp: 1.65, atk: 1.15, def: 1.40, spd: 0.42 },
+      skill: { name: '창해의 해일', mp: 14, kind: 'damage', power: 1.80, el: 'water', aoe: true, desc: '거대한 해일로 모든 적에게 물 피해를 입힌다.' },
+      drops: ['aqua', 'pearl', 'steel'], exp: 150, stones: 120,
+      zone: { map: 'crystal', x: 10, y: 24, name: '공간의 동굴 · 서쪽 제단', lv: 110 }
+    },
+    aegis_gale: {
+      name: '천공의 풍룡', img: 'assets/pet_wind.png', el: 'wind', attr: [0, 0, 0, 10], role: '6환생 수호공룡', family: 'aegis', rare: true, tier: 3,
+      tint: 'hue-rotate(60deg) saturate(1.05) brightness(1.1)',
+      desc: '하늘을 지배하는 풍룡. 폭풍을 타고 가장 먼저 적진에 닿는다.',
+      base: { hp: 66, atk: 17, def: 11, spd: 15 }, gr: { hp: 1.35, atk: 1.35, def: 1.05, spd: 0.87 },
+      skill: { name: '천공의 돌풍', mp: 14, kind: 'damage', power: 1.38, el: 'wind', aoe: true, desc: '하늘을 가르는 돌풍으로 모든 적에게 바람 피해를 입힌다.' },
+      drops: ['gale', 'pearl', 'steel'], exp: 150, stones: 120,
+      zone: { map: 'crystal', x: 46, y: 28, name: '공간의 동굴 · 남동쪽 제단', lv: 110 }
+    }
+  };
+  Object.keys(NEW_SPECIES).forEach(id => { NEW_SPECIES[id].id = id; SPECIES[id] = NEW_SPECIES[id]; });
+
+  const SPECIES_LIST = ['earth', 'water', 'fire', 'wind', 'rex', 'brachio', 'steelrex', 'leviathan'].concat(Object.keys(NEW_SPECIES));
   const STARTERS = ['earth', 'water', 'fire', 'wind'];
+  const OHYEONGJE_IDS = ['oh_earth', 'oh_fire', 'oh_water3fire7', 'oh_fire5wind5', 'oh_fire2wind8'];
+  const AEGIS_IDS = ['aegis_terra', 'aegis_pyro', 'aegis_tide', 'aegis_gale'];
+
+  /* 계열별 분류 (기존 8종은 classic/raid) */
+  Object.keys(SPECIES).forEach(id => {
+    const sp = SPECIES[id];
+    if (!sp.family) sp.family = (!NEW_SPECIES[id] && (id === 'steelrex' || id === 'leviathan')) ? 'raid' : 'classic';
+  });
+
 
   /* ---------------- 맵 ---------------- */
   const MAPS = {
@@ -141,6 +384,15 @@
     raid: [{ id: 'rd_crystal', x: 28.5, y: 41.5, to: 'crystal', at: [28.5, 5.5], name: '수정 산호 던전', ic: '💠' }]
   };
 
+  /* v4.0: new pets appear in hunting pools + Lv.1 baby rate */
+  [['meadow', 'crab_rock', 3], ['meadow', 'raptor_gale', 2],
+   ['cave1', 'crab_lava', 2], ['cave1', 'ptero_storm', 2], ['cave1', 'raptor_gale', 2],
+   ['cave2', 'raptor_ember', 2], ['cave2', 'serp_frost', 2], ['cave2', 'tiger_flame', 2], ['cave2', 'oh_earth', 1],
+   ['crystal', 'ptero_night', 2], ['crystal', 'serp_tide', 2], ['crystal', 'tiger_dusk', 2], ['crystal', 'oh_water3fire7', 1], ['crystal', 'oh_fire5wind5', 1],
+   ['raid', 'oh_fire', 1], ['raid', 'oh_fire2wind8', 1]
+  ].forEach(([m, sp, w]) => { MAPS[m].pool.push(sp); MAPS[m].weights.push(w); });
+  MAPS.meadow.babyRate = 0.16; MAPS.cave1.babyRate = 0.14; MAPS.cave2.babyRate = 0.12; MAPS.crystal.babyRate = 0.12; MAPS.raid.babyRate = 0.10;
+
   /* ---------------- 소재 ---------------- */
   const MATS = {
     bone: { id: 'bone', name: '뼈', icon: '🦴' },
@@ -149,9 +401,10 @@
     flame: { id: 'flame', name: '불꽃핵', icon: '🔴' },
     aqua: { id: 'aqua', name: '물결정', icon: '🔵' },
     gale: { id: 'gale', name: '바람깃', icon: '🪶' },
-    steel: { id: 'steel', name: '강철파편', icon: '⚙️' }
+    steel: { id: 'steel', name: '강철파편', icon: '⚙️' },
+    pearl: { id: 'pearl', name: '진주', icon: '🫧' }
   };
-  const MAT_ORDER = ['bone', 'hide', 'stone', 'flame', 'aqua', 'gale', 'steel'];
+  const MAT_ORDER = ['bone', 'hide', 'stone', 'flame', 'aqua', 'gale', 'steel', 'pearl'];
   const MAX_GRADE = 10;
 
   /* ---------------- 장비 종류 / 아이템 ---------------- */
@@ -162,10 +415,14 @@
     bow: { slot: 'weapon', name: '활', icon: '🏹', atk: 0.9, def: 0, spd: 0.28, hp: 0, desc: '순발력이 크게 오르는 원거리 무기' },
     armor: { slot: 'armor', name: '합갑', icon: '🦺', atk: 0, def: 1.0, spd: 0, hp: 0.5, desc: '몸을 지키는 갑옷 (HP·방어)' },
     helmet: { slot: 'helmet', name: '합투', icon: '⛑️', atk: 0, def: 0.6, spd: 0, hp: 0.2, desc: '머리를 지키는 투구 (방어)' },
-    charm: { slot: 'charm', name: '정령석', icon: '🔮', atk: 0, def: 0, spd: 0, hp: 0, desc: '정령 주술이 깃든 부적 (기력 증가)' }
+    charm: { slot: 'charm', name: '정령석', icon: '🔮', atk: 0, def: 0, spd: 0, hp: 0, desc: '정령 주술이 깃든 부적 (기력 증가)' },
+    earring: { slot: 'earring', name: '귀걸이', icon: '💫', atk: 0.9, def: 0, spd: 0.25, hp: 0, desc: '공격·순발 보조 장신구' },
+    necklace: { slot: 'necklace', name: '목걸이', icon: '📿', atk: 0.4, def: 0.5, spd: 0, hp: 0.3, desc: '공격·방어·HP 보조 장신구' },
+    ring: { slot: 'ring', name: '반지', icon: '💍', atk: 0.6, def: 0.5, spd: 0, hp: 0, desc: '공격·방어 보조 장신구' },
+    belt: { slot: 'belt', name: '허리띠', icon: '🎗', atk: 0, def: 0.8, spd: 0, hp: 0.6, desc: '방어·HP 보조 장신구' }
   };
-  const SLOT_NAMES = { weapon: '무기', armor: '갑옷', helmet: '투구', charm: '부적' };
-  const SLOT_KEYS = ['weapon', 'armor', 'helmet', 'charm'];
+  const SLOT_NAMES = { weapon: '무기', armor: '갑옷', helmet: '투구', charm: '부적', earring: '귀걸이', necklace: '목걸이', ring: '반지', belt: '허리띠' };
+  const SLOT_KEYS = ['weapon', 'armor', 'helmet', 'charm', 'earring', 'necklace', 'ring', 'belt'];
   const GRADE_ORDER = ['S+', 'S', 'A', 'B', 'C'];
   const GRADE_MUL = { 'S+': 1.5, 'S': 1.3, 'A': 1.15, 'B': 1.0, 'C': 0.85 };
 
@@ -181,7 +438,11 @@
     { id: 'charm_water', slot: 'charm', kind: 'charm', icon: '🔵', name: '물결 정령석', spell: 'ward_water', need: [['aqua', 1], ['stone', 1], ['bone', 1]], desc: '물결정 1 + 돌 1 + 뼈 1 → 물 우대' },
     { id: 'charm_wind', slot: 'charm', kind: 'charm', icon: '🪶', name: '질풍 정령석', spell: 'ward_wind', need: [['gale', 1], ['stone', 1], ['bone', 1]], desc: '바람깃 1 + 돌 1 + 뼈 1 → 바람 우대' },
     { id: 'charm_heal', slot: 'charm', kind: 'charm', icon: '💚', name: '생명의 정령석', spell: 'heal', need: [['hide', 1], ['bone', 1], ['stone', 1]], desc: '가죽 1 + 뼈 1 + 돌 1 → 생명의 치유' },
-    { id: 'charm_aurora', slot: 'charm', kind: 'charm', icon: '🌈', name: '오로라 정령석', spell: 'aurora', need: [['flame', 1], ['aqua', 1], ['gale', 1], ['stone', 1]], desc: '불꽃핵+물결정+바람깃+돌 → 속성 반전' }
+    { id: 'charm_aurora', slot: 'charm', kind: 'charm', icon: '🌈', name: '오로라 정령석', spell: 'aurora', need: [['flame', 1], ['aqua', 1], ['gale', 1], ['stone', 1]], desc: '불꽃핵+물결정+바람깃+돌 → 속성 반전' },
+    { id: 'earring', slot: 'earring', kind: 'earring', icon: '💫', name: '뼈 귀걸이', need: [['bone', 1], ['stone', 1]], desc: '뼈 1 + 돌 1 → 공격·순발 보조' },
+    { id: 'necklace', slot: 'necklace', kind: 'necklace', icon: '📿', name: '가죽 목걸이', need: [['hide', 2], ['bone', 1]], desc: '가죽 2 + 뼈 1 → 공격·방어·HP 보조' },
+    { id: 'ring', slot: 'ring', kind: 'ring', icon: '💍', name: '강철 반지', need: [['steel', 1], ['stone', 1]], desc: '강철파편 1 + 돌 1 → 공격·방어 보조' },
+    { id: 'belt', slot: 'belt', kind: 'belt', icon: '🎗', name: '튼튼한 허리띠', need: [['hide', 2], ['gale', 1]], desc: '가죽 2 + 바람깃 1 → 방어·HP 보조' }
   ];
 
   const SPELLS = {
@@ -245,7 +506,66 @@
   const BOT_MAP = {}; BOTS.forEach(b => { BOT_MAP[b.id] = b; });
 
   /* ---------------- 성장·환생·탑승 ---------------- */
-  const MAX_LV = 80, MAX_PET_LV = 80, MAX_REBIRTH = 6, MAX_PET_RB = 3;
+  /* v4.0 레벨 확장: 0~5환생 캐릭터 최대 Lv.150 · 6환생 Lv.180 · 펫 최대 Lv.150 (환생 펫 180) */
+  const MAX_LV = 150, MAX_LV_6 = 180, MAX_PET_LV = 150, MAX_PET_LV_RB = 180, REBIRTH_LV = 80, MAX_REBIRTH = 6, MAX_PET_RB = 3;
+  function maxHeroLv(rb) { return (rb || 0) >= 6 ? MAX_LV_6 : MAX_LV; }
+  function maxPetLv(pet) { return (pet && (pet.rb || 0) > 0) ? MAX_PET_LV_RB : MAX_PET_LV; }
+  /* v4.0 퀘스트라인 환생 단계: 환포 비율 1/10 → 1/8.5 → 1/7.5 → 1/6.5 → 1/5.5 → 1/3.7 */
+  const RB_STAGES = [
+    { n: 1, ratio: 10,  color: '#e8c33a', colorName: '노랑', roman: 'Ⅰ' },
+    { n: 2, ratio: 8.5, color: '#7ed957', colorName: '연두', roman: 'Ⅱ' },
+    { n: 3, ratio: 7.5, color: '#5cc8ff', colorName: '하늘', roman: 'Ⅲ' },
+    { n: 4, ratio: 6.5, color: '#e05545', colorName: '빨강', roman: 'Ⅳ' },
+    { n: 5, ratio: 5.5, color: '#a66bff', colorName: '자주', roman: 'Ⅴ' },
+    { n: 6, ratio: 3.7, color: '#3f7bff', colorName: '파랑', roman: 'Ⅵ', maxLv: MAX_LV_6 }
+  ];
+  function rbStage(rb) { return RB_STAGES[Math.max(0, Math.min(RB_STAGES.length - 1, (rb || 1) - 1))]; }
+  function rbStyle(rb) { if (!rb) return { roman: '', color: '#5a3d22', ratio: 0, colorName: '없음' }; const s = rbStage(rb); return { roman: s.roman, color: s.color, ratio: s.ratio, colorName: s.colorName }; }
+  const DEFAULT_BOT = 'bot_complete';
+
+  /* v4.0 위치이동 — 사냥터 이동 (레벨 구간별 2열 카드, 기존 6개 맵 매핑) */
+  const HUNT_ZONES = [
+    { id: 'hz1', band: 'Lv.1~10',    name: '앞마당 초원',          map: 'meadow',  at: [28.5, 12.5], lv: 1,   warpKey: 'meadow' },
+    { id: 'hz2', band: 'Lv.10~20',   name: '앞마당 초원 깊은 풀숲', map: 'meadow',  at: [14.5, 18.5], lv: 10 },
+    { id: 'hz3', band: 'Lv.20~30',   name: '속삭임 소동굴 1층',     map: 'cave1',   at: [24.5, 26.5], lv: 20 },
+    { id: 'hz4', band: 'Lv.30~60',   name: '속삭임 소동굴 2층',     map: 'cave2',   at: [24.5, 26.5], lv: 30 },
+    { id: 'hz5', band: 'Lv.60~80',   name: '깊은 수정 산호 던전',   map: 'crystal', at: [28.5, 34.5], lv: 60 },
+    { id: 'hz6', band: 'Lv.80~105',  name: '고대 용암·기계 제단',   map: 'raid',    at: [28.5, 34.5], lv: 80 },
+    { id: 'hz7', band: 'Lv.105~125', name: '용암 제단 심부',        map: 'raid',    at: [28.5, 18.5], lv: 105 },
+    { id: 'hz8', band: 'Lv.125+',    name: '기계 거신의 둥지',      map: 'raid',    at: [17.5, 26.5], lv: 125 }
+  ];
+  /* v4.0 위치이동 — 마을 이동 (초원 거점 마을 구역들) */
+  const VILLAGE_AREAS = [
+    { id: 'va1', name: '초원 거점 마을', at: [24.5, 23.5], lv: 1 },
+    { id: 'va2', name: '만물 시장',       at: [12.0, 14.2], lv: 1 },
+    { id: 'va3', name: '합성 공방',       at: [33.0, 14.2], lv: 1 },
+    { id: 'va4', name: '우리지기 마당',   at: [33.0, 26.2], lv: 1 },
+    { id: 'va5', name: '환생 제단',       at: [24.5, 11.2], lv: 1 },
+    { id: 'va6', name: '족장의 집',       at: [12.0, 26.2], lv: 1 }
+  ];
+  /* v4.0 위치이동 — 환생 이동 (4대 정령 동굴 + 칠흑 보스 + 공간의 동굴) */
+  const REBIRTH_CAVES = [
+    { id: 'cave_cheonji', name: '천지동굴',   icon: '🌪', map: 'cave1',   at: [24.5, 9.5],  lv: 80 },
+    { id: 'cave_yuri',    name: '유리동굴',   icon: '💎', map: 'cave2',   at: [24.5, 9.5],  lv: 80 },
+    { id: 'cave_byeokcheong', name: '벽청동굴', icon: '🌊', map: 'crystal', at: [28.5, 8.5],  lv: 80 },
+    { id: 'cave_jinhong', name: '진홍동굴',   icon: '🔥', map: 'raid',    at: [28.5, 8.5],  lv: 80 },
+    { id: 'cave_chilheuk', name: '칠흑 보스', icon: '👹', map: 'raid',    at: [28.5, 26.5], lv: 80 },
+    { id: 'cave_space',   name: '공간의 동굴', icon: '🌀', map: 'crystal', at: [5.5, 5.5],   lv: 110, rbMin: 5 }
+  ];
+
+  /* v4.0 전투설정 기본값 (3탭: 기본설정 / 기타설정 / 페트설정) */
+  const BATTLE_SETTINGS_DEFAULT = {
+    /* 기본설정 */
+    heroFirst: 'spell', heroNormal: 'spell', petFirst: 'skill', petNormal: 'skill',
+    hpSpell: false, hpSpellPct: 55, hpPet: false, hpPetPct: 0, hpItem: true, hpItemPct: 50,
+    reviveSpell: true, reviveItem: false,
+    mpItem: true, mpItemPct: 30, mpRecover: true, mpRecoverPct: 25,
+    /* 기타설정 */
+    otherSpell: false, otherSpellPct: 30, otherItem: true, otherItemPct: 60, otherMpRecover: true, otherMpRecoverPct: 100,
+    dropAllMeat: false, autoMeat: false, autoStack: true,
+    /* 페트설정 */
+    petLvOn: false, petLvMax: 1, petCapture: false
+  };
   const PARTY_MAX = 4, BOX_MAX = 30, LINEUP_MAX = 4, MAX_ENH = 10, MAX_BONUS_FRUIT = 5;
   const DAGUL = { range: 0.25, bonus: { 2: 1.15, 3: 1.28, 4: 1.38, 5: 1.45 } };
   const RIDE_STAGES = [
@@ -291,14 +611,38 @@
     { id: 'tank', name: '체력탱', desc: '체력 2 : 건강 1 비율로 투자 (HP·방어)', alloc: { hp: 2, atk: 0, def: 1, spd: 0 } }
   ];
 
+  /* =====================================================================
+     v4.0 환포계산기 — 추천 스탯 빌드 4종 + 클래식 만포(엑셀) 프리셋
+     · before: 회차별 [체력, 건강, 완력] (순발 = 합계 I − 세 합, I = (lv−1)*3 + 이전 받는 포인트)
+     ===================================================================== */
+  const BUILD_PRESETS = [
+    { id: 'speed', icon: '⚡', name: '올순캐', use: '선공·다굴 주도', ratio: '체력 1 : 순발 3',
+      desc: '건강/완력 최소화 — 다굴 선공·주술/포획 최우선 (엑셀 클래식 순캐 연동!)', weights: { hp: 3, atk: 0, def: 0, spd: 7 } },
+    { id: 'dual', icon: '⚔️', name: '클래식 듀얼', use: '밸런스·솔플/파티', ratio: '체력 1 : 완력 1.5 : 순발 1.5',
+      desc: '공격·생존 밸런스 — 어떤 파티에나 맞는 정석 (엑셀 클래식 듀얼 연동!)', weights: { hp: 2, atk: 4, def: 0, spd: 4 } },
+    { id: 'atk', icon: '💥', name: '극완 딜러', use: '보스·폭딜', ratio: '완력 2.5 : 체력 1 : 순발 0.5',
+      desc: '고화력 단타 특화 — 보스·폭딜 순간 화력', weights: { hp: 2, atk: 7, def: 0, spd: 1 } },
+    { id: 'tank', icon: '🛡️', name: '체건 주술/탱커', use: '안정·서포터', ratio: '체력 2 : 건강 1.5 : 순발 0.5',
+      desc: '생존력·은혜 주술 지원 — 오래 버티는 탱커', weights: { hp: 5, atk: 0, def: 4, spd: 1 } }
+  ];
+  /* 만포 (version 1).xlsx — G16·반올림 오류 수정본 (일관 Math.round K · 표기 Math.floor) */
+  const CLASSIC_PRESETS = {
+    dual: { id: 'dual', name: '클래식 듀얼', levels: [140, 139, 140, 140, 140], before: [[109, 4, 4], [34, 4, 161], [50, 3, 250], [30, 3, 232], [40, 2, 363]], postLv: 146 },
+    speed: { id: 'speed', name: '클래식 순캐', levels: [140, 140, 140, 140, 140], before: [[109, 4, 4], [133, 4, 4], [155, 3, 3], [173, 3, 3], [177, 2, 2]], postLv: 146 }
+  };
+  const CLASSIC_CONST = { capLv: 140, bonus: [10, 20, 30, 40, 50], quest: 20, floorLv: 85 };
+
   P.D = {
     EL_ORDER, ELS, EL_INDEX, SPECIES, SPECIES_LIST, STARTERS,
     MAPS, MAP_ORDER, PORTALS, MATS, MAT_ORDER, MAX_GRADE,
     KINDS, SLOT_NAMES, SLOT_KEYS, GRADE_ORDER, GRADE_MUL, RECIPES, SPELLS,
     CONS, CONS_ORDER, LASSO_MUL, SHOP_GEAR, SHOP_MATS, BOTS, BOT_MAP,
-    MAX_LV, MAX_PET_LV, MAX_REBIRTH, MAX_PET_RB, PARTY_MAX, BOX_MAX, LINEUP_MAX, MAX_ENH, MAX_BONUS_FRUIT,
+    MAX_LV, MAX_LV_6, MAX_PET_LV, MAX_PET_LV_RB, REBIRTH_LV, maxHeroLv, maxPetLv, MAX_REBIRTH, MAX_PET_RB, PARTY_MAX, BOX_MAX, LINEUP_MAX, MAX_ENH, MAX_BONUS_FRUIT,
     DAGUL, RIDE_STAGES, PET_REBIRTH_COST, TITLES, REBIRTH_GIFTS,
     QUEST_TYPES, CONTRIB_MILESTONES, ATTR_PRESETS, STAT_PRESETS,
+    FAMILIES, CAPTURE_FAMILIES, OHYEONGJE_IDS, AEGIS_IDS,
+    RB_STAGES, rbStage, rbStyle, DEFAULT_BOT, HUNT_ZONES, VILLAGE_AREAS, REBIRTH_CAVES, BATTLE_SETTINGS_DEFAULT,
+    BUILD_PRESETS, CLASSIC_PRESETS, CLASSIC_CONST,
     EXP_GUIDE: { heroExpNeed: null }
   };
 })(window.PRIM = window.PRIM || {});

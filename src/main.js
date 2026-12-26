@@ -78,7 +78,26 @@
     $('#btn-warp').onclick = () => { if (P.sfx) P.sfx.click(); P.UI.openFromDock('map', P.UI.openWarp); };
     $('#btn-auto').onclick = () => { P.Battle.toggleAuto(); };
     bindDock();
+    bindQuickMenu();
     P.Battle.bindTopButtons();
+  }
+
+  /* ---------------- v4.0 기능 퀵 메뉴(2×5) + 자동 퀘스트 알약 ---------------- */
+  function bindQuickMenu() {
+    const $ = U.$;
+    const open = () => { if (P.UI.openQuickMenu) P.UI.openQuickMenu(); };
+    const f1 = $('#fw-func'), f2 = $('#bt-func');
+    if (f1) f1.onclick = open;
+    if (f2) f2.onclick = open;
+    U.$$('.qm-btn').forEach(b => b.onclick = () => { if (P.UI.quickAction) P.UI.quickAction(b.dataset.qm); });
+    const stop = $('#aq-stop');
+    if (stop) stop.onclick = () => { if (P.Quest) P.Quest.stop(); };
+    document.addEventListener('pointerdown', e => {
+      const qm = $('#quick-menu'); if (!qm || qm.classList.contains('hidden')) return;
+      if (qm.contains(e.target)) return;
+      if (e.target === f1 || e.target === f2) return;
+      if (P.UI.closeQuickMenu) P.UI.closeQuickMenu();
+    }, true);
   }
 
   /* ---------------- v3.2: 원작 나뭇결 7칸 툴바 [맵][상태][페트][아이템][메일][앨범][시스템] ---------------- */

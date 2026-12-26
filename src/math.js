@@ -37,6 +37,8 @@
 
   /* ---------------- 속성 10칸 ---------------- */
   function vecFromEl(el) { const v = [0, 0, 0, 0]; v[D.EL_INDEX[el]] = 10; return v; }
+  /** 종족의 10칸 속성 벡터 (v4.0: 복합속성 펫은 sp.attr 사용) */
+  function spAttr(spId) { const sp = D.SPECIES[spId]; return (sp && sp.attr) ? sp.attr.slice() : vecFromEl((sp && sp.el) || 'earth'); }
   function vecSum(v) { return v[0] + v[1] + v[2] + v[3]; }
   function attrSum(v) { return vecSum(v); }
   function validAttr(v) {
@@ -86,28 +88,46 @@
   function gradeRank(g) { return D.GRADE_ORDER.indexOf(g); }
   function gradeClass(g) { return g === 'S+' ? 'Splus' : g; }
   function avgRoll(roll) { return (roll.hp + roll.atk + roll.def + roll.spd) / 4; }
-  /** 종족별 개별 성장률 수치 (예: 체력 1.62) */
-  function growthValues(spId, roll) {
+  /** v4.0: 야생 포획 성장 패널티 — caughtLv===1은 1.0(온전), caughtLv>=2는 0.86~0.92 */
+  function wildMul(caughtLv) {
+    const lv = caughtLv == null ? 1 : caughtLv;
+    if (lv <= 1) return 1;
+    return Math.round(clamp(0.92 - 0.0012 * (lv - 2), 0.86, 0.92) * 1000) / 1000;
+  }
+  /** v4.0: 진화 성장 보너스 합계 (오형제 등 evoGrowth [Lv30, Lv60]) */
+  function evoGrowthAdd(spId, lv) {
+    const sp = D.SPECIES[spId]; if (!sp || !sp.evoGrowth) return 0;
+    const a = sp.evoGrowth; const L = lv || 1;
+    return round2((L >= 30 ? (a[0] || 0) : 0) + (L >= 60 ? (a[1] || 0) : 0));
+  }
+  /** 종족별 개별 성장률 수치 (예: 체력 1.62) — lv 주면 진화 성장 보너스 반영 */
+  function growthValues(spId, roll, lv) {
     const sp = D.SPECIES[spId];
+    const gr = sp.gr, grSum = gr.hp + gr.atk + gr.def + gr.spd;
+    const add = evoGrowthAdd(spId, lv);
+    /* v4.0: 진화 성장 보너스는 합계에 '덧셈' (+0.46 → 총성장 ~5.44) */
     return {
-      hp: round2(sp.gr.hp * roll.hp), atk: round2(sp.gr.atk * roll.atk),
-      def: round2(sp.gr.def * roll.def), spd: round2(sp.gr.spd * roll.spd)
+      hp: round2(gr.hp * roll.hp + add * gr.hp / grSum), atk: round2(gr.atk * roll.atk + add * gr.atk / grSum),
+      def: round2(gr.def * roll.def + add * gr.def / grSum), spd: round2(gr.spd * roll.spd + add * gr.spd / grSum)
     };
   }
-  function totalGrowth(spId, roll) {
-    const g = growthValues(spId, roll);
+  function totalGrowth(spId, roll, lv) {
+    const g = growthValues(spId, roll, lv);
     return round2(g.hp + g.atk + g.def + g.spd);
   }
-  /** 초기치 + 성장률 계산기: {init:{hp,atk,def,spd}, growth:{...}, total, grade, letters} */
-  function growthCalc(spId, roll) {
+  /** 초기치 + 성장률 계산기: {init, growth, letters, total, grade, wildMul, effGrowth, totalEff, evoAdd}
+      lv·caughtLv를 주면 진화 성장 보너스 / 야생 포획 패널티까지 계산한다. */
+  function growthCalc(spId, roll, lv, caughtLv) {
     const sp = D.SPECIES[spId];
-    const growth = growthValues(spId, roll);
+    const growth = growthValues(spId, roll, lv);
+    const wm = wildMul(caughtLv);
+    const effGrowth = { hp: round2(growth.hp * wm), atk: round2(growth.atk * wm), def: round2(growth.def * wm), spd: round2(growth.spd * wm) };
+    const total = totalGrowth(spId, roll, lv);
     return {
       init: { hp: sp.base.hp, atk: sp.base.atk, def: sp.base.def, spd: sp.base.spd },
-      growth,
+      growth, effGrowth, wildMul: wm, evoAdd: evoGrowthAdd(spId, lv),
       letters: { hp: letterOfFactor(roll.hp), atk: letterOfFactor(roll.atk), def: letterOfFactor(roll.def), spd: letterOfFactor(roll.spd) },
-      total: totalGrowth(spId, roll),
-      grade: gradeOfAvg(avgRoll(roll))
+      total, totalEff: round2(total * wm), grade: gradeOfAvg(avgRoll(roll))
     };
   }
   const RARE_BOOST = { 1: 0, 2: 0.05, 3: 0.09 };
@@ -132,15 +152,20 @@
   }
   function makePet(spId, lv, opts = {}) {
     const g = opts.roll ? { roll: opts.roll, grade: gradeOfAvg(avgRoll(opts.roll)) } : rollGrowth(spId, opts.boost || 0, opts.minGrade || null);
+    const rb = opts.rb || 0;
+    const maxLv = D.maxPetLv({ rb });
     const pet = {
-      id: uid(), sp: spId, lv: clamp(lv || 1, 1, D.MAX_PET_LV), exp: 0,
+      id: uid(), sp: spId, lv: clamp(lv || 1, 1, maxLv), exp: 0,
       roll: g.roll, grade: gradeOfAvg(avgRoll(g.roll)), bonus: opts.bonus || 0,
       loyalty: opts.loyalty != null ? opts.loyalty : 65, hp: 0, mp: 0,
-      ride: opts.ride || 0, rb: opts.rb || 0
+      ride: opts.ride || 0, rb,
+      /* v4.0: 포획 당시 레벨 저장 — 1이면 ★ 1렙 육성(성장 100%), 2+면 야생 포획(0.86~0.92) */
+      caughtLv: clamp(opts.caughtLv != null ? opts.caughtLv : petLvBefore(lv, rb), 1, maxLv)
     };
     const st = petStats(pet); pet.hp = st.maxHp; pet.mp = st.maxMp;
     return pet;
   }
+  function petLvBefore(lv, rb) { return clamp(Math.floor(lv || 1), 1, D.maxPetLv({ rb: rb || 0 })); }
   function evoStage(lv) { return lv >= 60 ? 'ancient' : lv >= 30 ? 'adult' : 'baby'; }
   function evoName(stage) { return stage === 'ancient' ? '고대종' : stage === 'adult' ? '성체' : '아기'; }
   function evoMul(lv) { return lv >= 60 ? 1.22 : lv >= 30 ? 1.10 : 1; }
@@ -148,12 +173,32 @@
     const sp = D.SPECIES[d.sp]; const g = Math.max(0, d.lv - 1);
     const k = evoMul(d.lv) * (1 + 0.04 * (d.bonus || 0));
     const r = d.roll; const gr = sp.gr;
+    /* v4.0: 초기치(base)는 100% 보존, 성장분에만 야생 포획 패널티(0.86~0.92) · 진화 성장 보너스 적용 */
+    const wm = wildMul(d.caughtLv);
+    const grSum = gr.hp + gr.atk + gr.def + gr.spd;
+    const evoAdd = evoGrowthAdd(d.sp, d.lv);
+    const w = wm;
+    const ea = evoAdd;
     return {
-      maxHp: Math.round((sp.base.hp + g * gr.hp * r.hp * 6.5) * k),
-      atk: Math.round((sp.base.atk + g * gr.atk * r.atk * 1.6) * k),
-      def: Math.round((sp.base.def + g * gr.def * r.def * 3.0) * k),
-      spd: Math.max(1, Math.round((sp.base.spd + g * gr.spd * r.spd * 1.3) * k)),
+      maxHp: Math.round((sp.base.hp + g * (gr.hp * r.hp * 6.5 * w + ea * 6.5 * gr.hp / grSum)) * k),
+      atk: Math.round((sp.base.atk + g * (gr.atk * r.atk * 1.6 * w + ea * 1.6 * gr.atk / grSum)) * k),
+      def: Math.round((sp.base.def + g * (gr.def * r.def * 3.0 * w + ea * 3.0 * gr.def / grSum)) * k),
+      spd: Math.max(1, Math.round((sp.base.spd + g * (gr.spd * r.spd * 1.3 * w + ea * 1.3 * gr.spd / grSum)) * k)),
       maxMp: 16 + d.lv * 3
+    };
+  }
+  /** v4.0: 전투력 · 명중/회피/반격/치명 보정 (페트정보 표시용) */
+  function combatPower(pet) {
+    const st = petStats(pet);
+    return Math.round(st.maxHp * 0.5 + st.atk * 2.0 + st.def * 1.5 + st.spd * 1.2);
+  }
+  function petCorrections(pet) {
+    const st = petStats(pet);
+    return {
+      hit: clamp(Math.round(80 + st.spd * 0.2), 80, 130),
+      eva: clamp(Math.round(5 + st.spd * 0.15), 5, 40),
+      counter: clamp(Math.round(5 + st.def * 0.2), 5, 35),
+      crit: clamp(Math.round(5 + st.atk * 0.1), 5, 30)
     };
   }
   function petExpNeed(lv) { return Math.round(20 + lv * 10 + lv * lv * 0.6); }
@@ -161,7 +206,8 @@
     // 부모 성장률 계승 + S+ 재도전: 각 계수를 0~+0.15 상승 재추첨 (절대 하락 없음)
     const roll = {};
     ['hp', 'atk', 'def', 'spd'].forEach(k => { roll[k] = round2(clamp(pet.roll[k] + rand(0, 0.15), 0.5, 1.6)); });
-    const out = Object.assign({}, pet, { lv: 1, exp: 0, roll, grade: gradeOfAvg(avgRoll(roll)), loyalty: 70, rb: (pet.rb || 0) + 1 });
+    const rb = (pet.rb || 0) + 1;
+    const out = Object.assign({}, pet, { lv: 1, exp: 0, roll, grade: gradeOfAvg(avgRoll(roll)), loyalty: 70, rb, caughtLv: 1 });
     const st = petStats(out); out.hp = st.maxHp; out.mp = st.maxMp;
     return out;
   }
@@ -212,7 +258,40 @@
     if (q >= 0.4) return 'B';
     return 'C';
   }
-  function heroExpNeed(lv) { return Math.round(24 + lv * 14 + lv * lv * 0.8); }
+  /* ---------------- v4.0 경험치 커브 (정통 클래식 감성 · 1~180 레벨) ----------------
+     필요 EXP = 레벨 구간별 앙카 테이블 선형 보간.
+     목표 전투 수: 1~15렙 1~2회 / 16~40렙 4~7회 / 41~80렙 8~15회 / 81~150렙 14~28회 / 151~180렙 30~45회
+     (0환 +100% 초보자 버프 적용 시 위 전투 수의 절반 수준) */
+  const HERO_EXP_ANCHORS = [
+    [1, 30], [5, 95], [10, 146], [15, 230], [20, 920], [25, 1130], [30, 1380], [35, 1760], [40, 1925],
+    [45, 4120], [50, 5070], [55, 6150], [60, 6900], [65, 7690], [70, 8500], [75, 9400], [80, 10270],
+    [85, 19400], [90, 21100], [95, 22900], [100, 24700], [105, 27600], [110, 29600], [115, 31700], [120, 33900], [125, 36100], [130, 36100], [135, 40800], [140, 44800], [145, 47400], [150, 46900],
+    [155, 56500], [160, 67500], [165, 79300], [170, 89900], [175, 101200], [180, 102400]
+  ];
+  function anchorLerp(anchors, lv) {
+    if (lv <= anchors[0][0]) return anchors[0][1];
+    for (let i = 1; i < anchors.length; i++) {
+      if (lv <= anchors[i][0]) {
+        const [l0, v0] = anchors[i - 1], [l1, v1] = anchors[i];
+        return Math.round(v0 + (v1 - v0) * (lv - l0) / (l1 - l0));
+      }
+    }
+    return anchors[anchors.length - 1][1];
+  }
+  function heroExpNeed(lv) { return anchorLerp(HERO_EXP_ANCHORS, lv); }
+  function petExpNeed(lv) { return Math.round(heroExpNeed(lv) * 1.15); }
+  /** 레벨차 보정: 나보다 3렙 이상 낮은 몹은 점점 감쇠, 적정/높은 몹은 제값 (최대 +15%) */
+  function expLevelMul(enemyLv, heroLv) {
+    const d = (enemyLv || 1) - (heroLv || 1);
+    if (d >= 10) return 1.15;
+    if (d >= -3) return 1.0;
+    return Math.max(0.25, 1 - (-d - 3) * 0.06);
+  }
+  /** 환생별 초보자 경험치 버프 (클래식 고증): 0환 ×2.0(+100%) · 1환 ×1.6(+60%) · 2환 ×1.3(+30%) · 3환+ ×1.0 */
+  function rebirthExpMult(rb) { const r = rb || 0; return r === 0 ? 2.0 : r === 1 ? 1.6 : r === 2 ? 1.3 : 1.0; }
+  function rebirthExpBuffPct(rb) { return Math.round((rebirthExpMult(rb) - 1) * 100); }
+  function expGainMul(enemyLv, heroLv, rb) { return expLevelMul(enemyLv, heroLv) * rebirthExpMult(rb); }
+  /** v4.0: 탑승 정보 — 탑승 펫이 파티+출전 편성에 있고 탑승 학습(ride>0)을 마쳤을 때만 유효 */
   function mountBonus(save) {
     save = save || P.G;
     if (!save || !save.riding) return { tier: 0, pct: 0, pet: null };
@@ -222,7 +301,21 @@
     if (!inLine) return { tier: 0, pct: 0, pet: null };
     return { tier: pet.ride, pct: 0.04 * pet.ride, pet };
   }
-  function heroStats(save) {
+  /** v4.0: 탑승 보너스 수치 — 기본 스탯의 4%×tier + 탑승 펫 스탯의 10%×tier (HP/ATK/DEF/SPD) */
+  function mountBonusStats(base, pet, tier) {
+    const ps = petStats(pet);
+    const t = Math.max(0, tier || 0);
+    if (!t) return { hp: 0, atk: 0, def: 0, spd: 0, pct: 0, pet, petStats: ps };
+    return {
+      pct: 0.04 * t,
+      hp: Math.round(base.maxHp * 0.04 * t + ps.maxHp * 0.10 * t),
+      atk: Math.round(base.atk * 0.04 * t + ps.atk * 0.10 * t),
+      def: Math.round(base.def * 0.04 * t + ps.def * 0.10 * t),
+      spd: Math.round(base.spd * 0.04 * t + ps.spd * 0.10 * t),
+      pet, petStats: ps
+    };
+  }
+  function heroBaseStats(save) {
     save = save || P.G;
     const lv = save.lv, a = save.alloc || { hp: 0, atk: 0, def: 0, spd: 0 }, rb = save.rbStats || { hp: 0, atk: 0, def: 0, spd: 0 };
     let maxHp = 90 + (lv - 1) * 12 + (a.hp + rb.hp) * 4;
@@ -245,6 +338,18 @@
     maxMp = Math.round(maxMp);
     return { maxHp, atk, def, spd, maxMp };
   }
+  /** v4.0: 최종 영웅 스탯 = 기본 + 장비 + 환생 오라 + 탑승 보너스(HP/ATK/DEF/SPD) */
+  function heroStats(save) {
+    save = save || P.G;
+    const st = heroBaseStats(save);
+    const mb = mountBonus(save);
+    if (mb.pet) {
+      const b = mountBonusStats(st, mb.pet, mb.tier);
+      st.maxHp += b.hp; st.atk += b.atk; st.def += b.def; st.spd += b.spd;
+      st.mount = { tier: mb.tier, pct: mb.pct, petId: mb.pet.id, petName: D.SPECIES[mb.pet.sp].name, hp: b.hp, atk: b.atk, def: b.def, spd: b.spd };
+    } else st.mount = null;
+    return st;
+  }
   function botStats(botId, lv) {
     const b = D.BOT_MAP[botId]; if (!b) return null;
     const g = Math.max(0, lv - 1);
@@ -262,7 +367,11 @@
     const hurt = 1 - clamp(enemy.hp / enemy.maxHp, 0, 1);
     const sp = D.SPECIES[enemy.spId];
     const rareMul = enemy.boss ? 0.35 : (sp && sp.rare ? 0.55 : 1);
-    return clamp((0.05 + hurt * 0.85) * mult * rareMul, 0.02, 0.95);
+    let base = (0.05 + hurt * 0.85) * mult * rareMul;
+    /* v4.0: Lv.1 베이비 개체는 포획이 쉽고, 퀘스트 포획 대상은 더 쉽게 */
+    if (!enemy.boss && enemy.lv <= 1) base = Math.max(base, (0.35 + hurt * 0.60) * mult);
+    if (enemy.questCapture) base = Math.max(base, 0.60 + hurt * 0.35);
+    return clamp(base, 0.02, 0.95);
   }
   /** att/def: {atk, def, attr:[..], buff, guard} / opts:{elVec, invert, wards:[el...]} */
   function calcDamage(att, def, power, opts) {
@@ -309,7 +418,9 @@
   function matGradeForLevel(lv) { return clamp(Math.floor(lv / 14) + 1 + randInt(-1, 1), 1, D.MAX_GRADE); }
   function enemyExp(spId, lv, boss) {
     const sp = D.SPECIES[spId];
-    return Math.round((sp.exp + lv * 6) * (1 + lv * 0.10) * (boss ? 2.2 : 1));
+    const base = 10 + 1.7 * lv + 0.02 * lv * lv;
+    const spMul = 1 + Math.max(0, (sp.exp || 22) - 22) / 90;
+    return Math.round(base * spMul * (boss ? 1.6 : 1));
   }
   function enemyStones(spId, lv, boss) {
     const sp = D.SPECIES[spId];
@@ -329,11 +440,12 @@
 
   P.U = { $, $$, wait, clamp, rand, randInt, pick, round2, uid, esc, mulberry, hash2, weightedPick };
   P.M = {
-    vecFromEl, vecSum, attrSum, validAttr, vecString, domEl, elemRelMul, elemMul, attrMulTable,
-    letterOfFactor, gradeOfAvg, gradeRank, gradeClass, avgRoll, growthValues, totalGrowth, growthCalc, rollGrowth, makePet,
-    evoStage, evoName, evoMul, petStats, petExpNeed, petRebirth, releaseValue, loyState,
+    vecFromEl, spAttr, vecSum, attrSum, validAttr, vecString, domEl, elemRelMul, elemMul, attrMulTable,
+    wildMul, evoGrowthAdd, letterOfFactor, gradeOfAvg, gradeRank, gradeClass, avgRoll, growthValues, totalGrowth, growthCalc, rollGrowth, makePet,
+    evoStage, evoName, evoMul, petStats, combatPower, petCorrections, petExpNeed, petRebirth, releaseValue, loyState,
     itemStats, itemName, itemElText, craftGradeFromAvg,
-    heroExpNeed, heroStats, botStats, mountBonus,
+    heroExpNeed, heroBaseStats, heroStats, mountBonus, mountBonusStats, botStats, expLevelMul, rebirthExpMult, rebirthExpBuffPct, expGainMul,
+    HERO_EXP_ANCHORS, anchorLerp, mountBonus,
     captureChance, calcDamage, dagulBonus, withinDagulRange, disobeyChance, hpClass,
     matGradeForLevel, enemyExp, enemyStones, enemyStats
   };

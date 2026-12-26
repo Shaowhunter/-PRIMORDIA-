@@ -18,12 +18,13 @@
       <div class="hud-card">
         <div class="hud-face"><img id="hud-face" src="assets/hero_m.png" alt=""></div>
         <div class="hud-info">
-          <div class="hud-name"><b id="hud-name">모험가</b><span id="hud-lv">Lv.1</span></div>
+          <div class="hud-name"><b id="hud-name">모험가</b><span id="hud-mount" class="hud-mount hidden">🐎</span><span id="hud-lv">Lv.1</span></div>
           <div class="bar hp" id="hud-hp"><i style="width:100%"></i></div>
           <div class="bar mp" id="hud-mp"><i style="width:100%"></i></div>
         </div>
       </div>
       <div class="hud-region" id="hud-region">초원 거점 마을</div>
+      <div class="hud-zone hidden" id="hud-zone"></div>
       <canvas id="minimap" width="252" height="176" aria-label="미니맵"></canvas>
     </div>
     <div class="hud-tr">
@@ -51,6 +52,7 @@
       <button class="wb-btn" id="fw-ai">AI모드 <b>OFF</b></button>
       <button class="wb-btn" id="fw-speed">×1</button>
       <button class="wb-btn wb-hunt" id="fw-autohunt">제자리 <b>OFF</b></button>
+      <button class="wb-btn wb-fn" id="fw-func">기능</button>
     </div>
     <div class="classic-bar" id="field-wood" role="tablist" aria-label="메인 툴바">
       <button class="ct-btn" role="tab" aria-selected="false" data-tab="map" id="tb-map"><span>맵</span></button>
@@ -113,6 +115,7 @@
       <div id="ally-row"></div>
       <div class="bt-badges" id="bt-badges"></div>
       <div class="bt-log" id="battle-log"></div>
+      <div class="bt-fx" id="bt-fx"></div>
       <div class="bt-flash" id="bt-flash"></div>
       <!-- v3: 클래식 사각 커맨드 창 (턴이 왔을 때만 표시) -->
       <div class="bt-cmd hidden" id="bt-cmd">
@@ -129,6 +132,7 @@
       <button class="wb-btn" id="bt-speed">×1</button>
       <button class="wb-btn wb-hunt" id="bt-autohunt">제자리 <b>OFF</b></button>
       <button class="wb-btn" id="bt-auto">자동공격 <b>OFF</b></button>
+      <button class="wb-btn hide-sm" id="bt-func">기능</button>
       <span class="wb-sep hide-sm">|</span>
       <span class="wb-msg" id="bt-msg">라운드 1</span>
     </div>
@@ -138,6 +142,25 @@
   <div id="wipe"><i class="w1"></i><i class="w2"></i></div>
 
   <div id="sheet-root"></div>
+
+  <!-- ===== v4.0 기능 퀵 팝업 (2×5 클래식 반투명 갈색 버튼) ===== -->
+  <div id="quick-menu" class="hidden" role="menu" aria-label="기능">
+    <div class="qm-grid">
+      <button class="qm-btn" data-qm="warp">위치이동</button>
+      <button class="qm-btn" data-qm="bsettings">전투설정</button>
+      <button class="qm-btn" data-qm="bstart">전투시작</button>
+      <button class="qm-btn" data-qm="bend">전투종료</button>
+      <button class="qm-btn" data-qm="village">마을가기</button>
+      <button class="qm-btn" data-qm="rbcalc">환포계산</button>
+      <button class="qm-btn" data-qm="autohunt">자동사냥</button>
+      <button class="qm-btn" data-qm="autoquest">자동퀘스트</button>
+      <button class="qm-btn" data-qm="bots">동행(봇)</button>
+      <button class="qm-btn" data-qm="save">저장</button>
+    </div>
+  </div>
+  <!-- ===== v4.0 자동 퀘스트 진행 알약 ===== -->
+  <div id="autoquest-pill" class="hidden"><span class="aq-ic">🎯</span><span id="aq-text">자동 퀘스트</span><button id="aq-stop">■ 중지</button></div>
+
   <div id="toast-root"></div>
 </div>
 
@@ -147,6 +170,7 @@
 <script src="src/save.js"></script>
 <script src="src/world.js"></script>
 <script src="src/battle.js"></script>
+<script src="src/quests.js"></script>
 <script src="src/ui.js"></script>
 <script src="src/main.js"></script>
 </body>

@@ -106,6 +106,10 @@
     $('#hud-face').src = g.gender === 'f' ? 'assets/hero_f.png' : 'assets/hero_m.png';
     $('#hud-name').textContent = g.name;
     $('#hud-lv').textContent = 'Lv.' + g.lv + (g.rb ? ` · ${g.rb}환생` : '');
+    const hm = $('#hud-mount');
+    if (hm) { const mb = M.mountBonus(g); hm.classList.toggle('hidden', !mb.pet); if (mb.pet) { hm.textContent = '🐎'; hm.title = `탑승: ${D.SPECIES[mb.pet.sp].name} Lv.${mb.pet.ride}`; } }
+    const hz = $('#hud-zone');
+    if (hz) { const z = P.app && P.app.captureZone; const on = !!(z && z.map === g.map && D.SPECIES[z.sp]); hz.classList.toggle('hidden', !on); if (on) hz.textContent = `🎯 포획 구역: ${D.SPECIES[z.sp].name} · Lv.1 출현 ↑`; }
     setHudBar('#hud-hp', g.hp / st.maxHp, M.hpClass(g.hp, st.maxHp));
     setHudBar('#hud-mp', g.mp / st.maxMp, '');
     $('#hud-stones').textContent = g.stones;
@@ -389,46 +393,165 @@
     while (g.statPts > 0) { addStat(order[i % order.length], 1); i++; if (i > 5000) break; }
     if (P.sfx) P.sfx.buff();
   }
+  /* =====================================================================
+     v4.0 캐릭터 상태 시트 (`상태`) — 우드 현판 + 파치먼트 프레임 · 좌측 아바타/탑승 받침대 ·
+     우측 기본정보/속성정보/전투정보 탭 · 스탯 프리셋 [1]~[4] 저장/불러오기/적용 · 탑승 보너스 표시
+     (v3 테스트 호환: 제목에 '능력치', [data-stat], [data-sp], [data-rb] 유지)
+     ===================================================================== */
+  function statWeightsFromAlloc(a) {
+    const tot = (a.hp || 0) + (a.atk || 0) + (a.def || 0) + (a.spd || 0);
+    if (tot <= 0) return { hp: 3, atk: 4, def: 2, spd: 1 };
+    const w = {}; let used = 0;
+    const keys = ['atk', 'hp', 'def', 'spd'];
+    keys.forEach(k => { w[k] = Math.round(a[k] / tot * 10); used += w[k]; });
+    w.atk = Math.max(0, w.atk + (10 - used));
+    return w;
+  }
+  function applyPresetWeights(w) {
+    const g = P.G; const order = [];
+    ['hp', 'atk', 'def', 'spd'].forEach(k => { for (let i = 0; i < (w[k] || 0); i++) order.push(k); });
+    if (!order.length) return 0;
+    let i = 0, n = 0;
+    while (g.statPts > 0 && n < 5000) { addStat(order[i % order.length], 1); i++; n++; }
+    if (P.sfx) P.sfx.buff();
+    return n;
+  }
   function openStatus() {
     openSheet((sheet, h) => {
+      sheet.classList.add('sheet-v4');
+      let rtab = 'info', stab = 'status', pslot = (typeof P.G.activePreset === 'number' ? P.G.activePreset : (Number.isFinite(+P.G.activePreset) ? +P.G.activePreset : 1));
+      if (!(pslot >= 1 && pslot <= 4)) pslot = 1;
       const draw = () => {
-        const g = P.G; const st = M.heroStats(g);
-        sheet.innerHTML = `<div class="sheet-head"><h3>💪 능력치 <span style="font-size:14px;color:#a85f1c">Lv.${g.lv}${g.rb ? ` · ${g.rb}환생 ${D.TITLES[g.rb]}` : ''}</span></h3><button class="sheet-x" data-x>✕</button></div>
-          <div class="sheet-body">
-            <div class="sa-pts"><span>자유 스탯 포인트</span><b>${g.statPts} P</b></div>
-            <div class="sa-wrap">
-              ${STAT_DEFS.map(s => `<div class="sa-row">
-                <div class="sa-ic">${s.ic}</div>
-                <div class="sa-main"><div class="sa-name">${s.name} <em>${s.eff}</em></div><div class="sa-val">투자 ${g.alloc[s.k] + g.rbStats[s.k]}${g.rbStats[s.k] ? ` <i>(환생 계승 +${g.rbStats[s.k]})</i>` : ''}</div></div>
-                <button class="sa-btn" data-stat="${s.k}" ${g.statPts > 0 ? '' : 'disabled'}>+</button>
-              </div>`).join('')}
+        const g = P.G; const st = M.heroStats(g); const rbs = D.rbStyle(g.rb); const cap = D.maxHeroLv(g.rb);
+        const mb = M.mountBonus(g); const mount = st.mount; const ridePet = mb.pet;
+        const totalAlloc = g.alloc.hp + g.alloc.atk + g.alloc.def + g.alloc.spd;
+        if (!g.statPresets) g.statPresets = { 1: { hp: 0, atk: 10, def: 0, spd: 0 }, 2: { hp: 0, atk: 7, def: 0, spd: 3 }, 3: { hp: 7, atk: 0, def: 3, spd: 0 }, 4: { hp: 3, atk: 4, def: 2, spd: 1 } };
+        const presets = g.statPresets;
+        const mv = M.vecString(g.attr);
+        const attrBars = [0, 1, 2, 3].map(i => {
+          const el = D.EL_ORDER[i]; const e = D.ELS[el];
+          return `<div class="elg-row ${el}"><span class="elg-n">${e.name}속성</span><div class="elg-bar"><i style="width:${g.attr[i] * 10}%"></i></div><b>${g.attr[i]}</b></div>`;
+        }).join('');
+        const rideArt = ridePet
+          ? `<div class="cs-ride"><img class="cs-ride-pet ${D.SPECIES[ridePet.sp].tint ? 'tinted' : ''}" src="${D.SPECIES[ridePet.sp].img}" style="--tint:${D.SPECIES[ridePet.sp].tint || 'none'}" alt=""><img class="cs-ride-hero" src="${g.gender === 'f' ? 'assets/hero_f.png' : 'assets/hero_m.png'}" alt=""><i class="cs-shadow"></i></div><div class="cs-ride-name">🐎 ${D.SPECIES[ridePet.sp].name} · 탑승 Lv.${ridePet.ride}</div>`
+          : `<div class="cs-ride none"><img class="cs-ride-hero" src="${g.gender === 'f' ? 'assets/hero_f.png' : 'assets/hero_m.png'}" alt=""><i class="cs-shadow"></i></div><div class="cs-ride-name muted">탑승 펫 없음 — 페트정보 탑승 탭에서 1탭 탑승</div>`;
+        let right = '';
+        if (stab === 'status') {
+          if (rtab === 'info') {
+            right = `
+              <div class="cs-stats">
+                <div class="stat-box"><small>내구력 HP</small><b id="st-hp">${g.hp}/${st.maxHp}</b></div>
+                <div class="stat-box"><small>기력 MP</small><b id="st-mp">${g.mp}/${st.maxMp}</b></div>
+                <div class="stat-box"><small>공격력</small><b id="st-atk">${st.atk}</b></div>
+                <div class="stat-box"><small>방어력</small><b id="st-def">${st.def}</b></div>
+                <div class="stat-box"><small>순발력</small><b id="st-spd">${st.spd}</b></div>
+                <div class="stat-box"><small>최대 HP</small><b id="st-maxhp">${st.maxHp}</b></div>
+              </div>
+              <div class="sa-pts"><span>남은 스탯 포인트</span><b id="st-pts">${g.statPts} P</b></div>
+              <div class="sa-wrap">
+                ${STAT_DEFS.map(s => `<div class="sa-row">
+                  <div class="sa-ic">${s.ic}</div>
+                  <div class="sa-main"><div class="sa-name">${s.name} <em>${s.eff}</em></div><div class="sa-val">투자 ${g.alloc[s.k] + g.rbStats[s.k]}${g.rbStats[s.k] ? ` <i>(환생 계승 +${g.rbStats[s.k]})</i>` : ''}</div></div>
+                  <button class="sa-btn" data-stat="${s.k}" ${g.statPts > 0 ? '' : 'disabled'}>+</button>
+                </div>`).join('')}
+              </div>
+              <div class="cs-preset">
+                <span class="cs-preset-l">스탯 프리셋</span>
+                ${[1, 2, 3, 4].map(n => `<button class="sp-slot ${pslot === n ? 'on' : ''}" data-pslot="${n}">${n}</button>`).join('')}
+                <button class="btn btn-primary sm" data-papply>적용</button>
+                <button class="btn btn-ghost sm" data-psave>💾 저장</button>
+                <button class="btn sm auto-toggle ${g.autoStat ? 'btn-primary' : 'btn-ghost'}" data-autostat title="레벨업·환생 후 남은 스탯 포인트를 현재 프리셋 비율대로 자동 분배">${g.autoStat ? '⚡ 자동 분배 ON' : '자동 분배 OFF'}</button>
+      </div>
+              <div class="cs-preset-desc">[${pslot}] 가중치 — 체 ${presets[pslot].hp} · 완 ${presets[pslot].atk} · 건 ${presets[pslot].def} · 순 ${presets[pslot].spd}</div>
+              <div class="preset-row">
+                ${D.STAT_PRESETS.map(p => `<button class="btn btn-ghost sm" data-sp="${p.id}" ${g.statPts > 0 ? '' : 'disabled'}>${p.name}</button>`).join('')}
+              </div>
+              <div class="hint-card">추천 프리셋: ${D.STAT_PRESETS.map(p => `<b>${p.name}</b> — ${p.desc}`).join(' / ')}<br>💡 추천 빌드: ⚡ 올순캐(체1:순3) · ⚔️ 클래식 듀얼(체1:완1.5:순1.5) · 💥 극완 딜러(완2.5:체1:순0.5) · 🛡️ 체건 탱커(체2:건1.5:순0.5) — <b>기능 → 환포계산</b>에서 자세히!<br>⚡ 자동 분배 ON이면 레벨업·환생 후 남은 스탯 포인트가 현재 선택한 프리셋 비율로 자동 100% 분배됩니다.<br>레벨업마다 <b>+3P</b> · <b>건강(방어)</b>은 크리티컬 시 무시 · 경험치 <b>${g.exp}/${g.lv >= cap ? 'MAX' : M.heroExpNeed(g.lv)}</b> · 최대 레벨 <b>Lv.${cap}</b>${g.rb === 6 ? ' (6환생 180)' : ' (0~5환생 150 · 6환생 180)'}</div>`;
+          } else if (rtab === 'attr') {
+            right = `<div class="cs-attr-title">속성 10칸 — <b>${mv}</b></div>
+              <div class="elg-list">${attrBars}</div>
+              <div class="attr-preview" id="st-attr-prev"></div>
+              <div class="hint-card">10칸 비율 가중 상성: <b>지 &gt; 수 &gt; 화 &gt; 풍 &gt; 지</b> · 유리 ×1.35 · 불리 ×0.75</div>`;
+          } else {
+            right = `<div class="cs-stats">
+                <div class="stat-box"><small>공격력</small><b>${st.atk}</b></div>
+                <div class="stat-box"><small>방어력</small><b>${st.def}</b></div>
+                <div class="stat-box"><small>순발력</small><b>${st.spd}</b></div>
+                <div class="stat-box"><small>전투력</small><b>${Math.round(st.atk * 2 + st.def * 1.5 + st.maxHp * 0.5 + st.spd * 1.2)}</b></div>
+              </div>
+              <div class="hint-card">⚔ 다굴: 같은 턴 · 같은 적 · 순발력 ±25% 이내 일반 공격 → 합동 공격 (최대 ×1.45)<br>🐎 탑승 중이면 주인공이 탑승 펫과 일체화되어 <b>앞열 중복 출격하지 않고</b>, 피격 시 25%를 탑승 펫이 분산해 줍니다.<br>🎯 자동 포획: <b>기능 → 전투설정 → 페트설정</b>에서 펫 포획 모드를 켜세요.</div>
+              <div class="cs-mount-line">탑승 보너스: <b>+ATK ${mount ? mount.atk : 0}</b> · <b>+DEF ${mount ? mount.def : 0}</b> · <b>+SPD ${mount ? mount.spd : 0}</b> · <b>+HP ${mount ? mount.hp : 0}</b></div>`;
+          }
+        } else if (stab === 'costume') {
+          const looks = [['기본', 'none'], ['붉은 깃', 'hue-rotate(-20deg) saturate(1.25)'], ['푸른 깃', 'hue-rotate(160deg) saturate(1.1)'], ['황금 깃', 'hue-rotate(30deg) saturate(1.2) brightness(1.08)']];
+          right = `<div class="cs-attr-title">의상 · 모자 색조</div><div class="cs-looks">${looks.map(([n, f]) => `<button class="cs-look ${((g.cfg.look || 'none') === f) ? 'on' : ''}" data-look="${f}"><img src="${g.gender === 'f' ? 'assets/hero_f.png' : 'assets/hero_m.png'}" style="filter:${f}" alt=""><span>${n}</span></button>`).join('')}</div><div class="hint-card">의상 색조는 캐릭터 상태 아바타에 반영됩니다.</div>`;
+        } else {
+          const on = !!g.flags.wings;
+          right = `<div class="cs-attr-title">날개 · 오라</div><div class="barn-actions"><button class="btn ${on ? 'btn-primary' : 'btn-ghost'}" data-wings>${on ? '✨ 날개 ON' : '날개 OFF'}</button></div><div class="hint-card">환생 오라 +${(g.rb || 0) * 3}% · 날개는 장식용입니다.</div>`;
+        }
+        sheet.innerHTML = `<div class="sheet-head"><h3>👤 캐릭터 상태 <span style="font-size:13px">능력치</span></h3><button class="sheet-x" data-x>✕</button></div>
+          <div class="v4-main">
+            <div class="v4-content cs-grid">
+              <div class="cs-left">
+                <div class="cs-idcard">
+                  <div class="cs-avatar"><img src="${g.gender === 'f' ? 'assets/hero_f.png' : 'assets/hero_m.png'}" style="filter:${g.cfg.look || 'none'}" alt=""><i class="cs-shadow"></i></div>
+                  <div class="cs-idinfo">
+                    <div class="cs-nick" style="color:${rbs.color}">❤ ${esc(g.name)} <b class="cs-roman">${rbs.roman || ''}</b></div>
+                    <div>출생지 : <b>초원 거점 마을</b></div>
+                    <div>레벨 : <b id="st-lv">${g.lv}</b> / ${cap}</div>
+                    <div>환생 : <b>${g.rb}</b>${g.rb ? ` · <span style="color:${rbs.color}">${rbs.colorName} ${rbs.roman}</span>` : ''}</div>
+                  </div>
+                </div>
+                <div class="cs-pedestal">${rideArt}</div>
+                <div class="cs-mountbox" id="st-mount-bonus" data-mount="${mount ? 1 : 0}">
+                  <div class="cs-mb-h">🐎 탑승 보너스 ${mount ? `· Lv.${mount.tier} (기본 ${(mount.pct * 100).toFixed(0)}% + 펫 10%×${mount.tier})` : ''}</div>
+                  <div class="cs-mb-grid">
+                    <span>+ATK <b id="st-mb-atk">${mount ? mount.atk : 0}</b></span>
+                    <span>+DEF <b id="st-mb-def">${mount ? mount.def : 0}</b></span>
+                    <span>+SPD <b id="st-mb-spd">${mount ? mount.spd : 0}</b></span>
+                    <span>+HP <b id="st-mb-hp">${mount ? mount.hp : 0}</b></span>
+                  </div>
+                </div>
+              </div>
+              <div class="cs-right">
+                <div class="cs-rtabs">
+                  <button class="rtab ${rtab === 'info' ? 'on' : ''}" data-rtab="info">기본정보</button>
+                  <button class="rtab ${rtab === 'attr' ? 'on' : ''}" data-rtab="attr">속성정보</button>
+                  <button class="rtab ${rtab === 'battle' ? 'on' : ''}" data-rtab="battle">전투정보</button>
+                </div>
+                <div class="cs-rbody">${right}</div>
+                <div class="dlg-acts"><button class="btn btn-ghost" data-rb>🌀 환생 제단</button><button class="btn btn-primary btn-xl" data-x2>확인</button></div>
+              </div>
             </div>
-            <div class="preset-row">
-              ${D.STAT_PRESETS.map(p => `<button class="btn btn-ghost sm" data-sp="${p.id}" ${g.statPts > 0 ? '' : 'disabled'}>${p.name}</button>`).join('')}
-            </div>
-            <div class="hint-card">추천 프리셋: ${D.STAT_PRESETS.map(p => `<b>${p.name}</b> — ${p.desc}`).join(' / ')}<br>레벨업마다 <b>+3P</b> 획득! <b>건강(방어)</b>은 크리티컬 공격 시 무시된다.</div>
-            <div class="stat-grid">
-              <div class="stat-box"><small>HP</small><b>${g.hp}/${st.maxHp}</b></div>
-              <div class="stat-box"><small>공격</small><b>${st.atk}</b></div>
-              <div class="stat-box"><small>방어</small><b>${st.def}</b></div>
-              <div class="stat-box"><small>순발</small><b>${st.spd}</b></div>
-            </div>
-            <div class="hint-card">기력(MP) 최대 <b>${st.maxMp}</b> · 경험치 <b>${g.exp}/${g.lv >= D.MAX_LV ? 'MAX' : M.heroExpNeed(g.lv)}</b></div>
-            <div class="sa-pts"><span>🧬 속성 10칸</span><b style="font-size:16px">${M.vecString(g.attr)}</b></div>
-            <div class="attr-preview" id="st-attr-prev"></div>
-            <div class="dlg-acts"><button class="btn btn-ghost" data-rb>🌀 환생 제단</button><button class="btn btn-primary btn-xl" data-x2>확인</button></div>
+            <nav class="v4-side">
+              <button class="vs-tab ${stab === 'status' ? 'on' : ''}" data-sidetab="status">상태</button>
+              <button class="vs-tab ${stab === 'costume' ? 'on' : ''}" data-sidetab="costume">의상</button>
+              <button class="vs-tab ${stab === 'wing' ? 'on' : ''}" data-sidetab="wing">날개</button>
+            </nav>
           </div>`;
-        renderAttrPreview(g.attr, sheet.querySelector('#st-attr-prev'));
-        sheet.querySelector('[data-x]').onclick = () => h.close();
-        sheet.querySelector('[data-x2]').onclick = () => h.close();
-        sheet.querySelector('[data-rb]').onclick = () => { h.close(); openFromDock('status', openRebirth); };
-        $$('[data-stat]', sheet).forEach(b => b.onclick = () => {
-          if (addStat(b.dataset.stat, 1)) { if (P.sfx) P.sfx.click(); Save.autosave(); updateHud(); draw(); }
+        if (stab === 'status' && rtab === 'attr') renderAttrPreview(g.attr, sheet.querySelector('#st-attr-prev'));
+        const on = (sel, fn) => { const el = sheet.querySelector(sel); if (el) el.onclick = fn; };
+        on('[data-x]', () => h.close()); on('[data-x2]', () => h.close());
+        on('[data-rb]', () => { h.close(); openFromDock('status', openRebirth); });
+        $$('[data-rtab]', sheet).forEach(b => b.onclick = () => { rtab = b.dataset.rtab; if (P.sfx) P.sfx.click(); draw(); });
+        $$('[data-sidetab]', sheet).forEach(b => b.onclick = () => { stab = b.dataset.sidetab; if (P.sfx) P.sfx.click(); draw(); });
+        $$('[data-stat]', sheet).forEach(b => b.onclick = () => { if (addStat(b.dataset.stat, 1)) { if (P.sfx) P.sfx.click(); Save.autosave(); updateHud(); draw(); } });
+        $$('[data-sp]', sheet).forEach(b => b.onclick = () => { const pre = D.STAT_PRESETS.find(p => p.id === b.dataset.sp); if (!pre) return; applyStatPreset(pre); Save.autosave(); updateHud(); draw(); toast(`${pre.name} 배분 완료!`); });
+        $$('[data-pslot]', sheet).forEach(b => b.onclick = () => { pslot = +b.dataset.pslot; g.activePreset = pslot; Save.autosave(); if (P.sfx) P.sfx.click(); draw(); });
+        on('[data-autostat]', () => {
+          g.autoStat = !g.autoStat; let spent = 0;
+          if (g.autoStat) spent = Save.autoSpendStats(g);
+          g.activePreset = pslot; Save.autosave(); if (P.sfx) P.sfx.buff(); updateHud(); draw();
+          toast(g.autoStat ? `⚡ 레벨업 자동 분배 ON — 프리셋 [${pslot}] 비율로 자동 분배${spent ? ` (남은 ${spent}P 즉시 배분)` : ''}` : '⟲ 레벨업 자동 분배 OFF');
         });
-        $$('[data-sp]', sheet).forEach(b => b.onclick = () => {
-          const pre = D.STAT_PRESETS.find(p => p.id === b.dataset.sp); if (!pre) return;
-          applyStatPreset(pre); Save.autosave(); updateHud(); draw(); toast(`${pre.name} 배분 완료!`);
+        on('[data-psave]', () => { g.statPresets[pslot] = statWeightsFromAlloc(g.alloc); Save.saveNow(); if (P.sfx) P.sfx.coin(); draw(); toast(`💾 프리셋 [${pslot}]에 현재 배분 저장!`); });
+        on('[data-papply]', () => {
+          const w = g.statPresets[pslot]; if (!w) return;
+          if (g.statPts <= 0) { toast(`남은 스탯 포인트가 없어요 — 프리셋 [${pslot}] 가중치(체${w.hp}·완${w.atk}·건${w.def}·순${w.spd})는 저장돼 있어요`); return; }
+          const n = applyPresetWeights(w); Save.autosave(); updateHud(); draw(); toast(`프리셋 [${pslot}] 적용 — ${n}포인트 배분!`);
         });
+        $$('[data-look]', sheet).forEach(b => b.onclick = () => { g.cfg.look = b.dataset.look; Save.autosave(); if (P.sfx) P.sfx.click(); draw(); });
+        on('[data-wings]', () => { g.flags.wings = !g.flags.wings; Save.autosave(); if (P.sfx) P.sfx.click(); draw(); });
       };
       draw();
     });
@@ -455,37 +578,116 @@
       <div class="gc-acts">${actionsHtml || ''}</div>
     </div>`;
   }
+  /* =====================================================================
+     v4.0 인벤토리 시트 (`아이템`) — 좌측 8장비 슬롯 + 탑승 미리보기 + 재화 카운터
+     우측 토템 / 1·2·3번 가방 5×3 그리드 + 정리하기 / 스톤버리기 + 세로 탭(요리/합성)
+     (v3 테스트 호환: 제목에 '장비', [data-tocraft] 유지)
+     ===================================================================== */
   function openGear() {
     openSheet((sheet, h) => {
+      sheet.classList.add('sheet-v4');
+      let bag = 1, totem = false;
       const draw = () => {
-        const g = P.G;
-        sheet.innerHTML = `<div class="sheet-head"><h3>🪓 장비 · 가방</h3><button class="btn btn-ghost sm" data-tocraft>🔨 합성</button><span class="stone-chip" style="height:34px">🪨 <b>${g.stones}</b></span><button class="sheet-x" data-x>✕</button></div>
-          <div class="sheet-body">
-            <div class="slot-title">장착 중</div>
-            <div class="gear-grid">
-              ${D.SLOT_KEYS.map(slot => {
-                const it = g.equip[slot];
-                if (!it) return `<div class="gear-card"><div class="gc-top"><span class="gc-ic">${slot === 'weapon' ? '🪓' : slot === 'armor' ? '🦺' : slot === 'helmet' ? '⛑️' : '🔮'}</span><span class="gc-name">${D.SLOT_NAMES[slot]} <span class="tag">비어 있음</span></span></div><div class="gc-stat" style="color:#7d6446">장비를 장착해 주세요</div></div>`;
-                return gearCardHtml(it, `<button class="btn btn-ghost sm" data-unequip="${slot}">해제</button>`);
-              }).join('')}
+        const g = P.G; const mb = M.mountBonus(g);
+        const ridePet = mb.pet;
+        const matCount = (m) => Save.countMat(m, 1);
+        const items = g.items || [];
+        const bagItems = items.filter(it => (it.bag || 1) === bag);
+        const cells = [];
+        for (let i = 0; i < 15; i++) {
+          const it = bagItems[i];
+          if (!it) { cells.push('<div class="inv-cell empty"></div>'); continue; }
+          const k = D.KINDS[it.kind] || D.KINDS.axe;
+          cells.push(`<button class="inv-cell has ${M.gradeClass(it.grade)}" data-equip="${it.iid}" title="${esc(M.itemName(it))} (장착)">
+            <span class="ic">${k.icon}</span><span class="nm">${esc(it.name || k.name)}</span>
+            ${it.enh ? `<em>+${it.enh}</em>` : ''}<i class="g">${it.grade}</i></button>`);
+        }
+        const slotHtml = D.SLOT_KEYS.map(slot => {
+          const it = g.equip[slot];
+          const k = it ? (D.KINDS[it.kind] || D.KINDS.axe) : null;
+          return it
+            ? `<button class="inv-slot has ${M.gradeClass(it.grade)}" data-unequip="${slot}" title="${esc(M.itemName(it))} (해제)"><span>${k.icon}</span><small>${D.SLOT_NAMES[slot]}</small><em>${it.enh ? '+' + it.enh + ' ' : ''}${it.grade}</em></button>`
+            : `<div class="inv-slot empty"><span>${slot === 'weapon' ? '🪓' : slot === 'armor' ? '🦺' : slot === 'helmet' ? '⛑️' : slot === 'charm' ? '🔮' : slot === 'earring' ? '💫' : slot === 'necklace' ? '📿' : slot === 'ring' ? '💍' : '🎗'}</span><small>${D.SLOT_NAMES[slot]}</small></div>`;
+        }).join('');
+        const totemHtml = `<div class="inv-totem">
+            <div class="slot-title">🔮 토템 · 소재</div>
+            <div class="mat-grid">${Save.matList().length ? Save.matList().map(m => `<div class="mat-chip">${D.MATS[m.mat].icon} ${D.MATS[m.mat].name} <small>${m.grade}등급</small><b>×${m.count}</b></div>`).join('') : '<div class="dc-empty">소재가 없어요</div>'}</div>
+            <div class="slot-title">🧪 소모품</div>
+            <div class="mat-grid">${D.CONS_ORDER.filter(id => (g.inv[id] || 0) > 0).map(id => `<div class="mat-chip">${D.CONS[id].ic} ${D.CONS[id].name}<b>×${g.inv[id]}</b></div>`).join('') || '<div class="dc-empty">소모품이 없어요</div>'}</div>
+          </div>`;
+        sheet.innerHTML = `<div class="sheet-head"><h3>🎒 인벤토리 <span style="font-size:13px">장비</span></h3><button class="btn btn-ghost sm" data-tocraft>🔨 합성</button><span class="stone-chip" style="height:34px">🪨 <b>${g.stones}</b></span><button class="sheet-x" data-x>✕</button></div>
+          <div class="v4-main">
+            <div class="v4-content inv-grid">
+              <div class="inv-left">
+                <div class="inv-slots">${slotHtml}</div>
+                <div class="inv-ride">
+                  ${ridePet
+                    ? `<div class="inv-ride-art"><img class="pet ${D.SPECIES[ridePet.sp].tint ? 'tinted' : ''}" src="${D.SPECIES[ridePet.sp].img}" style="--tint:${D.SPECIES[ridePet.sp].tint || 'none'}" alt=""><img class="hero" src="${g.gender === 'f' ? 'assets/hero_f.png' : 'assets/hero_m.png'}" alt=""><i class="inv-shadow"></i></div><div class="inv-ride-cap">🐎 ${D.SPECIES[ridePet.sp].name} 탑승 중 · Lv.${ridePet.ride}</div>`
+                    : `<div class="inv-ride-art"><img class="hero" src="${g.gender === 'f' ? 'assets/hero_f.png' : 'assets/hero_m.png'}" alt=""><i class="inv-shadow"></i></div><div class="inv-ride-cap muted">🐎 탑승 펫 없음</div>`}
+                </div>
+                <div class="inv-cur">
+                  <span>🪨 석기 <b>${g.stones}</b></span>
+                  <span>💎 수정 <b>${matCount('aqua')}</b></span>
+                  <span>🍖 고기 <b>${g.inv.meat || 0}</b></span>
+                  <span>🪶 깃털 <b>${g.inv.warpFeather || 0}</b></span>
+                  <span>🫧 진주 <b>${matCount('pearl')}</b></span>
+                </div>
+              </div>
+              <div class="inv-right">
+                <div class="inv-rtop">
+                  <button class="inv-tab ${totem ? 'on' : ''}" data-totem>토템</button>
+                  <div class="inv-bags">
+                    ${[1, 2, 3].map(n => `<button class="inv-tab ${bag === n && !totem ? 'on' : ''}" data-bag="${n}">${n}번 가방 (${items.filter(it => (it.bag || 1) === n).length})</button>`).join('')}
+                  </div>
+                </div>
+                ${totem ? totemHtml : `<div class="inv-grid5">${cells.join('')}</div>`}
+                <div class="inv-btm">
+                  <button class="btn btn-primary" data-organize>정리하기</button>
+                  <button class="btn btn-ghost" data-dump>스톤버리기</button>
+                </div>
+              </div>
             </div>
-            <div class="slot-title">가방 장비 (${g.items.length})</div>
-            <div class="gear-grid">
-              ${g.items.length ? g.items.map(it => gearCardHtml(it, `<button class="btn btn-primary sm" data-equip="${it.iid}">장착</button>`)).join('') : '<div class="dc-empty">가방에 장비가 없어요. 합성 장인이나 상점을 이용하세요!</div>'}
-            </div>
-            <div class="slot-title">소재 (${Save.matList().reduce((a, b) => a + b.count, 0)})</div>
-            <div class="mat-grid">
-              ${Save.matList().length ? Save.matList().map(m => `<div class="mat-chip">${D.MATS[m.mat].icon} ${D.MATS[m.mat].name} <small>${m.grade}등급</small><b>×${m.count}</b></div>`).join('') : '<div class="dc-empty">소재가 없어요. 야생 공룡을 쓰러뜨리면 드롭돼요!</div>'}
-            </div>
-            <div class="slot-title">소모품</div>
-            <div class="mat-grid">
-              ${D.CONS_ORDER.filter(id => (g.inv[id] || 0) > 0).map(id => `<div class="mat-chip">${D.CONS[id].ic} ${D.CONS[id].name}<b>×${g.inv[id]}</b></div>`).join('') || '<div class="dc-empty">소모품이 없어요</div>'}
-            </div>
+            <nav class="v4-side">
+              <button class="vs-tab on" data-sidetab="bag">가방</button>
+              <button class="vs-tab" data-sidetab="cook">요리</button>
+              <button class="vs-tab" data-sidetab="craft">합성</button>
+            </nav>
           </div>`;
         sheet.querySelector('[data-x]').onclick = () => h.close();
         sheet.querySelector('[data-tocraft]').onclick = () => { h.close(); openFromDock('item', openCraft); };
         $$('[data-equip]', sheet).forEach(b => b.onclick = () => { Save.equipItem(b.dataset.equip); if (P.sfx) P.sfx.click(); updateHud(); draw(); toast('장비를 장착했어요'); });
         $$('[data-unequip]', sheet).forEach(b => b.onclick = () => { Save.unequip(b.dataset.unequip); if (P.sfx) P.sfx.click(); updateHud(); draw(); toast('장비를 해제했어요'); });
+        $$('[data-bag]', sheet).forEach(b => b.onclick = () => { bag = +b.dataset.bag; totem = false; if (P.sfx) P.sfx.click(); draw(); });
+        sheet.querySelector('[data-totem]').onclick = () => { totem = !totem; if (P.sfx) P.sfx.click(); draw(); };
+        $$('[data-sidetab]', sheet).forEach(b => b.onclick = () => {
+          const t = b.dataset.sidetab;
+          if (t === 'craft') { h.close(); openFromDock('item', openCraft); return; }
+          if (t === 'cook') { toast('🍳 요리 기능은 준비 중이에요 (구운 고기는 만물 상점에서!)'); return; }
+          if (P.sfx) P.sfx.click();
+        });
+        sheet.querySelector('[data-organize]').onclick = () => {
+          const g2 = P.G;
+          g2.items.sort((a, b) => {
+            const sa = D.SLOT_KEYS.indexOf(a.slot), sb = D.SLOT_KEYS.indexOf(b.slot);
+            if (sa !== sb) return sa - sb;
+            const ga = D.GRADE_ORDER.indexOf(a.grade), gb = D.GRADE_ORDER.indexOf(b.grade);
+            if (ga !== gb) return ga - gb;
+            return (b.tier || 1) - (a.tier || 1);
+          });
+          g2.items.forEach((it, i) => { it.bag = Math.floor(i / 15) + 1; });
+          Save.saveNow(); if (P.sfx) P.sfx.craft(); draw();
+          toast(`🧹 가방 정리 완료! 가방 3개에 고르게 담았어요 (${g2.items.length}개)`);
+        };
+        sheet.querySelector('[data-dump]').onclick = () => {
+          const g2 = P.G; let n = 0, stones = 0;
+          g2.items = g2.items.filter(it => {
+            if (it.grade === 'C' || it.grade === 'B') { n++; stones += it.grade === 'B' ? 60 : 30; return false; }
+            return true;
+          });
+          if (!n) { toast('던질 C·B등급 장비가 없어요'); return; }
+          Save.addStones(stones); Save.saveNow(); if (P.sfx) P.sfx.coin(); updateHud(); draw();
+          toast(`🪨 스톤버리기 — C·B등급 장비 ${n}개 → 석기 +${stones}`);
+        };
       };
       draw();
     });
@@ -654,7 +856,7 @@
       <div class="dc-art ${stg === 'ancient' ? 'anc' : stg === 'adult' ? 'adu' : ''}">${spImgHtml(pet.sp)}</div>
       <div class="dc-main">
         <div class="dc-name">${esc(sp.name)} <em>Lv.${pet.lv}</em></div>
-        <div class="dc-tags">${elChip(sp.el)} ${gb(pet.grade)}${pet.lv >= D.MAX_PET_LV ? '<span class="tag">MAX</span>' : ''}${pet.rb ? `<span class="tag purple">환생${pet.rb}</span>` : ''}${pet.ride ? `<span class="tag green">탑승${pet.ride}</span>` : ''}${pet.loyalty <= 15 ? '<span class="tag red">💔충성위험</span>' : pet.loyalty <= 65 ? '<span class="tag">충성↓</span>' : ''}</div>
+        <div class="dc-tags">${elChip(sp.el)} ${gb(pet.grade)}${pet.lv >= D.maxPetLv(pet) ? '<span class="tag">MAX</span>' : ''}${pet.rb ? `<span class="tag purple">환생${pet.rb}</span>` : ''}${pet.ride ? `<span class="tag green">탑승${pet.ride}</span>` : ''}${pet.loyalty <= 15 ? '<span class="tag red">💔충성위험</span>' : pet.loyalty <= 65 ? '<span class="tag">충성↓</span>' : ''}</div>
         <div class="bar hp ${M.hpClass(pet.hp, st.maxHp)}" style="height:5px"><i style="width:${clamp(pet.hp / st.maxHp * 100, 0, 100)}%"></i></div>
       </div>
       ${extra || ''}
@@ -734,117 +936,195 @@
     });
   }
   function findPet(id) { const g = P.G; return g.party.find(p => p.id === id) || g.box.find(p => p.id === id) || null; }
+  function allPets(g) { return (g.party || []).concat(g.box || []); }
+  function petRoleBadge(g, pet) {
+    if (g.riding === pet.id) return '<span class="pvb ride">탑승</span>';
+    if ((g.lineup || []).some(l => l.t === 'pet' && l.id === pet.id)) return '<span class="pvb fight">전투</span>';
+    return '<span class="pvb rest">휴식</span>';
+  }
+  /** v4.0: 1탭 탑승/해제 — 탑승 학습(ride>0)을 마친 파티 펫을 주인공과 일체화 */
+  function toggleRidePet(pet) {
+    const g = P.G; const sp = D.SPECIES[pet.sp];
+    if (g.riding === pet.id) {
+      g.riding = null; Save.saveNow(); if (P.sfx) P.sfx.click();
+      toast('🐎 탑승을 해제했어요 — 탑승 보너스가 사라집니다'); updateHud(); return true;
+    }
+    if (!(pet.ride > 0)) { toast('먼저 탑승 학습(Lv.1)이 필요해요 — 탑승 탭에서 학습!'); if (P.sfx) P.sfx.deny(); return false; }
+    if (!g.party.some(p => p.id === pet.id)) {
+      if (g.party.length >= D.PARTY_MAX) { toast('파티가 가득 차 탑승할 수 없어요'); if (P.sfx) P.sfx.deny(); return false; }
+      g.box = g.box.filter(p => p.id !== pet.id); g.party.push(pet);
+    }
+    if (!(g.lineup || []).some(l => l.t === 'pet' && l.id === pet.id)) {
+      if (g.lineup.length >= D.LINEUP_MAX) { toast('출전 슬롯이 가득 차요'); if (P.sfx) P.sfx.deny(); return false; }
+      g.lineup.push({ t: 'pet', id: pet.id });
+    }
+    g.riding = pet.id; Save.saveNow(); if (P.sfx) P.sfx.lvl();
+    toast(`🐎 ${sp.name} 탑승! +ATK/DEF/SPD/HP · 이동속도 UP`); updateHud(); return true;
+  }
   function openPetDetail(id, onChanged) {
     openSheet((sheet, h) => {
+      sheet.classList.add('sheet-v4');
+      let curId = id, rtab = 'skill', stab = 'pet';
       const draw = () => {
-        const g = P.G; const pet = findPet(id); if (!pet) { h.close(); return; }
+        const g = P.G; const pet = findPet(curId); if (!pet) { h.close(); return; }
         const sp = D.SPECIES[pet.sp]; const st = M.petStats(pet); const stg = M.evoStage(pet.lv);
-        const inParty = g.party.some(p => p.id === id);
-        const inLine = g.lineup.some(l => l.t === 'pet' && l.id === id);
-        const isRiding = g.riding === id;
+        const inParty = g.party.some(p => p.id === curId);
+        const isRiding = g.riding === curId;
         const nextRide = pet.ride < D.RIDE_STAGES.length ? D.RIDE_STAGES[pet.ride] : null;
         const rideCost = nextRide ? Math.round(nextRide.cost * (g.flags.doc_ride ? 0.7 : 1)) : 0;
         const loy = pet.loyalty;
         const canApple = (g.inv.apple || 0) > 0 && (pet.bonus || 0) < D.MAX_BONUS_FRUIT;
-        const canRebirth = pet.lv >= D.MAX_PET_LV && (pet.rb || 0) < D.MAX_PET_RB;
-        sheet.innerHTML = `<div class="sheet-head"><h3>${esc(sp.name)} <span style="font-size:15px;color:#a85f1c">Lv.${pet.lv}</span> ${gb(pet.grade, 'md')}</h3><button class="sheet-x" data-x>✕</button></div>
-          <div class="sheet-body">
-            <div class="dd-art ${stg === 'ancient' ? 'anc' : stg === 'adult' ? 'adu' : ''}">${spImgHtml(pet.sp)}</div>
-            <div style="display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap">
-              ${elChip(sp.el)}<span class="tag">${sp.role}</span><span class="tag">${M.evoName(stg)}</span>
-              ${pet.rb ? `<span class="tag purple">반로환동 ${pet.rb}회</span>` : ''}
-              ${pet.ride ? `<span class="tag green">탑승 Lv.${pet.ride}</span>` : ''}
-              ${isRiding ? '<span class="tag green">🐎 탑승 지정 중</span>' : ''}
-            </div>
-            <div class="gc-sheet" style="display:flex;flex-direction:column;gap:7px">${growthBlockHtml(pet)}</div>
-            <div class="stat-grid">
-              <div class="stat-box"><small>HP</small><b>${pet.hp}/${st.maxHp}</b></div>
-              <div class="stat-box"><small>공격</small><b>${st.atk}</b></div>
-              <div class="stat-box"><small>방어</small><b>${st.def}</b></div>
-              <div class="stat-box"><small>순발</small><b>${st.spd}</b></div>
-            </div>
-            <div class="dd-skill"><div class="sk-n">✨ ${sp.skill.name}<span>MP ${sp.skill.mp}</span></div><div class="sk-d">${sp.skill.desc}</div></div>
-            <div class="loy-row ${loy <= 15 ? 'warn' : ''}">
-              <span style="font-size:12px;color:#6f5638;font-weight:800">충성도</span>
-              <div class="bar ${loy > 65 ? '' : loy > 15 ? 'hp mid' : 'hp low'}"><i style="width:${loy}%"></i></div>
-              <b>${loy}/100</b>
-            </div>
-            <div class="hint-card" style="font-size:12px">${loy > 65 ? '충성도 양호 — 말을 잘 들어요.' : loy > 15 ? '⚠️ 충성도 65 이하 — 전투 중 <b>"NO!" 불복종</b>이 생길 수 있어요. 충성 먹이(🍪)나 구운 고기로 케어하세요.' : '💔 충성도 위험! 지금은 자주 불복종해요. 충성 먹이로 바로 케어하세요.'}</div>
-            <div class="barn-actions">
-              <button class="btn btn-ghost" data-act="feed" ${(g.inv.loyaltyFeed || 0) > 0 && loy < 100 ? '' : 'disabled'}>🍪 충성 먹이 (${g.inv.loyaltyFeed || 0})</button>
-              <button class="btn btn-ghost" data-act="meat" ${(g.inv.meat || 0) > 0 && (pet.hp < st.maxHp || loy < 100) ? '' : 'disabled'}>🍖 고기 먹이기 (${g.inv.meat || 0})</button>
-              <button class="btn btn-ghost" data-act="apple" ${canApple ? '' : 'disabled'}>🍎 성장 열매 (${g.inv.apple || 0})</button>
-            </div>
-            <div class="slot-title">🐎 탑승</div>
-            <div class="hint-card" style="font-size:12px">탑승 시 필드 이동속도 증가 + 전투 시 주인공 공격·방어·순발 <b>+${pet.ride * 4}%</b> (탑승 Lv.1~4).<br>
-              ${nextRide ? `다음 학습: <b>${nextRide.name}</b> — Lv.${nextRide.lv} 이상 · 🪨 ${rideCost}${g.flags.doc_ride ? ' (희귀 탑승 문서 -30%)' : ''}` : '최고 단계 탑승 완료!'}</div>
+        const canRebirth = pet.lv >= D.maxPetLv(pet) && (pet.rb || 0) < D.MAX_PET_RB;
+        const gc = M.growthCalc(pet.sp, pet.roll, pet.lv, pet.caughtLv);
+        const corr = M.petCorrections(pet);
+        const cplv = pet.caughtLv || 1;
+        const caughtBadge = cplv <= 1 ? '<span class="pvb baby">★ 1렙 육성</span>' : `<span class="pvb wild">야생 포획 · Lv.${cplv}</span>`;
+        const nextExp = pet.lv >= D.maxPetLv(pet) ? 'MAX' : M.petExpNeed(pet.lv);
+        const fam = D.FAMILIES[sp.family || 'classic'] || D.FAMILIES.classic;
+        const pets = stab === 'storage' ? (g.box || []) : allPets(g);
+        const listHtml = pets.map(p => {
+          const psp = D.SPECIES[p.sp]; const pst = M.petStats(p);
+          return `<button class="pv-card ${p.id === curId ? 'on' : ''}" data-pid="${p.id}">
+            <div class="pv-card-top">${petRoleBadge(g, p)} <b>${esc(psp.name)}</b> <span class="pv-card-no ${p.loyalty <= 65 ? 'no' : ''}">NO</span></div>
+            <div class="pv-card-mid"><span>Lv ${p.lv}</span><span class="hp">HP ${p.hp}/${pst.maxHp}</span>${gb(p.grade)}</div>
+          </button>`;
+        }).join('') || '<div class="dc-empty">표시할 펫이 없어요</div>';
+        const attr = sp.attr || M.vecFromEl(sp.el);
+        const attrSegs = [0, 1, 2, 3].map(i => { const n = attr[i] || 0; return n ? `<i class="${D.EL_ORDER[i]}" style="flex:${n}">${n >= 3 ? n : ''}</i>` : ''; }).join('');
+        const skillHtml = `<div class="pv-skill"><div class="sk-n">✨ ${sp.skill.name}<span>MP ${sp.skill.mp}</span></div><div class="sk-d">${sp.skill.desc}</div></div>
+          <div class="pv-skill-meta">${elChip(sp.el)} ${sp.role} · ${fam.icon} ${fam.name}</div>
+          <div class="pv-paw">🐾</div>`;
+        const corrHtml = `<div class="pv-corr-grid">
+            <span>명중 <b>+${corr.hit}%</b></span><span>회피 <b>+${corr.eva}%</b></span>
+            <span>반격 <b>+${corr.counter}%</b></span><span>치명 <b>+${corr.crit}%</b></span>
+          </div>
+          <div class="hint-card">보정 수치는 순발력·방어력·공격력에서 환산됩니다.<br>${cplv <= 1 ? '<b>★ 1렙 육성</b>: 초기치 100% + 성장률 100% 온전 반영!' : `<b>야생 포획</b>: 성장률 ×${gc.wildMul.toFixed(2)} 패널티 — Lv.1부터 키운 펫이 더 강해요!`}</div>
+          ${gc.evoAdd ? `<div class="hint-card">✦ 진화 성장 보너스 <b>+${gc.evoAdd.toFixed(2)}</b> (Lv.30/Lv.60) 반영 중!</div>` : ''}
+          <div class="pv-paw">🐾</div>`;
+        const rideHtml = `<div class="pv-ride-box">
+            <div class="hint-card">탑승 시 필드 이동속도 UP + 주인공 <b>+ATK/+DEF/+SPD/+HP</b> (기본 4%×단계 + 탑승 펫 스탯 10%×단계).<br>탑승 중인 펫은 전투에서 <b>주인공과 일체화</b>되어 앞열에 중복 출전하지 않고, 주인공 피격의 25%를 대신 나눠 받습니다.</div>
+            <div class="pv-ride-now">${isRiding ? `🐎 <b>${esc(sp.name)}</b> 탑승 중 (Lv.${pet.ride})` : '현재 탑승하지 않음'}</div>
+            <button class="btn ${isRiding ? 'btn-ghost' : 'btn-primary'} btn-xl" data-ride-toggle>${isRiding ? '🚫 탑승 해제' : (pet.ride > 0 ? '🐎 1탭 탑승' : '탑승 학습 필요')}</button>
+            <div class="hint-card">${nextRide ? `다음 학습: <b>${nextRide.name}</b> — Lv.${nextRide.lv} 이상 · 🪨 ${rideCost}${g.flags.doc_ride ? ' (희귀 탑승 문서 -30%)' : ''}` : '최고 단계 탑승 완료!'}</div>
             <div class="barn-actions">
               <button class="btn btn-primary" data-act="ridelearn" ${nextRide && pet.lv >= nextRide.lv && g.stones >= rideCost ? '' : 'disabled'}>${nextRide ? `탑승 학습 Lv.${pet.ride + 1} (🪨 ${rideCost})` : '탑승 MAX'}</button>
-              ${pet.ride > 0 ? `<button class="btn ${isRiding ? 'btn-primary' : 'btn-ghost'}" data-act="rideset" ${inParty && inLine ? '' : 'disabled'}>${isRiding ? '🚫 탑승 해제' : '🐎 탑승 지정'}</button>` : ''}
-            </div>
-            ${!inParty || !inLine ? '<div class="hint-card" style="font-size:11.5px">탑승 지정은 파티 + 출전 편성에 포함된 펫만 가능해요.</div>' : ''}
-            <div class="slot-title">환생 · 편성</div>
-            <div class="barn-actions">
-              <button class="btn btn-ghost" data-act="rebirth" ${canRebirth && g.stones >= D.PET_REBIRTH_COST ? '' : 'disabled'}>🌀 펫 환생 (🪨 ${D.PET_REBIRTH_COST})</button>
               <button class="btn btn-ghost" data-act="move">${inParty ? '📦 우리로 보내기' : '🏕 파티에 넣기'}</button>
-              <button class="btn btn-ghost" data-act="release">🕊 놓아주기</button>
             </div>
-            <div class="hint-card" style="font-size:11.5px">펫 환생: Lv.${D.MAX_PET_LV} 이상 · ${pet.rb || 0}/${D.MAX_PET_RB}회 — <b>부모 성장률을 계승</b>하고 Lv.1부터 다시 키워 <b>S+</b>에 재도전! (칭호: 반로환동)</div>
+          </div>`;
+        const effectHtml = `<div class="hint-card">${sp.tint ? '이 펫은 색조 변형 이펙트가 적용돼 있어요.' : '기본 색감 이펙트.'}<br>진화: ${M.evoName(stg)} (Lv.${pet.lv}) · ${pet.rb ? `반로환동 ${pet.rb}회` : '반로환동 0회'}</div>
+          <div class="pv-evo-list"><span class="${stg === 'baby' ? 'on' : ''}">아기 Lv.1~29</span><span class="${stg === 'adult' ? 'on' : ''}">성체 Lv.30~59</span><span class="${stg === 'ancient' ? 'on' : ''}">고대종 Lv.60+</span></div>
+          ${sp.evoGrowth ? `<div class="hint-card">✦ 이 계열은 진화 시 성장률이 <b>+${(sp.evoGrowth[0] + sp.evoGrowth[1]).toFixed(2)}</b> 오릅니다 (Lv.30 +${sp.evoGrowth[0]} / Lv.60 +${sp.evoGrowth[1]}).</div>` : ''}`;
+        let rbody = rtab === 'skill' ? skillHtml : corrHtml; if (stab === 'effect') rbody = effectHtml; else if (stab === 'ride') rbody = rideHtml;
+        sheet.innerHTML = `<div class="sheet-head"><h3>🐾 펫정보 <span style="font-size:13px">${esc(sp.name)} Lv.${pet.lv}</span> ${gb(pet.grade, 'md')}</h3><button class="sheet-x" data-x>✕</button></div>
+          <div class="v4-main">
+            <div class="v4-content pv-grid">
+              <div class="pv-left">${listHtml}</div>
+              <div class="pv-center">
+                <div class="pv-namebar"><img src="${sp.img}" class="mini ${sp.tint ? 'tinted' : ''}" style="--tint:${sp.tint || 'none'}" alt=""> <b>${esc(sp.name)}</b>${isRiding ? '<span class="pv-lock">🔒🐎</span>' : ''}</div>
+                <div class="pv-portrait ${stg}"><img src="${sp.img}" class="${sp.tint ? 'tinted' : ''}" style="--tint:${sp.tint || 'none'}" alt=""><i class="pv-shadow"></i></div>
+                <div class="pv-badges">${caughtBadge} ${elChip(sp.el)} <span class="tag">${sp.role}</span>${pet.rb ? `<span class="tag purple">반로환동 ${pet.rb}회</span>` : ''}${isRiding ? '<span class="tag green">🐎 탑승 중</span>' : ''}</div>
+                <div class="pv-stats">
+                  <div class="pvs-row"><span>경험치</span><b>${pet.exp || 0}</b></div>
+                  <div class="pvs-row"><span>NEXT</span><b>${nextExp}</b></div>
+                  <div class="pvs-row"><span>내구력</span><b>${pet.hp}/${st.maxHp}</b></div>
+                  <div class="pvs-row"><span>공격력</span><b>${st.atk}</b></div>
+                  <div class="pvs-row"><span>방어력</span><b>${st.def}</b></div>
+                  <div class="pvs-row"><span>순발력</span><b>${st.spd}</b></div>
+                  <div class="pvs-row"><span>충성도</span><b class="${loy <= 65 ? 'low' : ''}">${loy}</b><button class="pvs-plus" data-act="feed" ${(g.inv.loyaltyFeed || 0) > 0 && loy < 100 ? '' : 'disabled'}>+</button></div>
+                </div>
+                <div class="pv-corr"><span>명중 +${corr.hit}%</span><span>회피 +${corr.eva}%</span><span>반격 +${corr.counter}%</span><span>치명 +${corr.crit}%</span></div>
+                <div class="pv-attrbar">${attrSegs}</div>
+                <div class="pv-table">
+                  <div class="pvt-row head"><span>레벨</span><span>내구력</span><span>공격력</span><span>방어력</span><span>순발력</span></div>
+                  <div class="pvt-row"><span>초기치</span><span>${gc.init.hp}</span><span>${gc.init.atk}</span><span>${gc.init.def}</span><span>${gc.init.spd}</span></div>
+                  <div class="pvt-row"><span>성장률</span><span>${gc.effGrowth.hp.toFixed(2)}</span><span>${gc.effGrowth.atk.toFixed(2)}</span><span>${gc.effGrowth.def.toFixed(2)}</span><span>${gc.effGrowth.spd.toFixed(2)}</span></div>
+                  <div class="pvt-row"><span>등급</span><span>${gb(gc.letters.hp)}</span><span>${gb(gc.letters.atk)}</span><span>${gb(gc.letters.def)}</span><span>${gb(gc.letters.spd)}</span></div>
+                  <div class="pvt-row total"><span>총성장률</span><b>${gc.totalEff.toFixed(2)}</b>${gc.wildMul < 1 ? `<em>×${gc.wildMul.toFixed(2)}</em>` : (gc.evoAdd ? `<em>진화 +${gc.evoAdd.toFixed(2)}</em>` : '')}<span class="pvt-power">전투력 <b>${M.combatPower(pet)}</b></span></div>
+                  <div class="pvt-row grade"><span>성장률 등급</span>${gb(gc.grade, 'md')}<em>${cplv <= 1 ? '★ 1렙 육성 100%' : '야생 포획 ×' + gc.wildMul.toFixed(2)}</em></div>
+                </div>
+                <div class="pv-actions">
+                  <button class="btn btn-ghost sm" data-act="reset" ${(pet.bonus || 0) > 0 ? '' : 'disabled'}>초기화</button>
+                  <button class="btn btn-ghost sm" data-act="release">버리기</button>
+                  <button class="btn btn-ghost sm" data-act="apple" ${canApple ? '' : 'disabled'}>🍎 성장 열매 (${g.inv.apple || 0})</button>
+                  <button class="btn btn-ghost sm" data-act="rebirth" ${canRebirth && g.stones >= D.PET_REBIRTH_COST ? '' : 'disabled'}>🌀 펫 환생 (🪨 ${D.PET_REBIRTH_COST})</button>
+                </div>
+              </div>
+              <div class="pv-right">
+                <div class="pv-rtabs">
+                  <button class="rtab ${rtab === 'skill' ? 'on' : ''}" data-prtab="skill">페트의 기술</button>
+                  <button class="rtab ${rtab === 'corr' ? 'on' : ''}" data-prtab="corr">보정 수치</button>
+                </div>
+                <div class="pv-rbody">${rbody}</div>
+              </div>
+            </div>
+            <nav class="v4-side">
+              <button class="vs-tab ${stab === 'pet' ? 'on' : ''}" data-sidetab="pet">페트</button>
+              <button class="vs-tab ${stab === 'effect' ? 'on' : ''}" data-sidetab="effect">이펙트</button>
+              <button class="vs-tab ${stab === 'ride' ? 'on' : ''}" data-sidetab="ride">탑승</button>
+              <button class="vs-tab ${stab === 'storage' ? 'on' : ''}" data-sidetab="storage">창고</button>
+              <button class="vs-tab" data-sidetab="account">계정창고</button>
+            </nav>
           </div>`;
         sheet.querySelector('[data-x]').onclick = () => h.close();
+        $$('[data-pid]', sheet).forEach(b => b.onclick = () => { curId = b.dataset.pid; if (P.sfx) P.sfx.click(); draw(); });
+        $$('[data-rtab], [data-prtab]', sheet).forEach(b => b.onclick = () => { rtab = b.dataset.rtab || b.dataset.prtab; if (P.sfx) P.sfx.click(); draw(); });
+        $$('[data-sidetab]', sheet).forEach(b => b.onclick = () => {
+          const t = b.dataset.sidetab;
+          if (t === 'account') { toast('계정 창고는 준비 중이에요'); return; }
+          stab = t; if (P.sfx) P.sfx.click(); draw();
+        });
+        const rt = sheet.querySelector('[data-ride-toggle]');
+        if (rt) rt.onclick = () => { if (toggleRidePet(pet)) { draw(); if (onChanged) onChanged(); } };
         $$('[data-act]', sheet).forEach(b => b.onclick = async () => {
-          const act = b.dataset.act; const g2 = P.G; const pet2 = findPet(id); if (!pet2) return;
+          const act = b.dataset.act; const g2 = P.G; const pet2 = findPet(curId); if (!pet2) return;
+          const sp2 = D.SPECIES[pet2.sp];
+          const inP2 = g2.party.some(p => p.id === curId);
           if (act === 'feed') {
             if ((g2.inv.loyaltyFeed || 0) <= 0) return;
             g2.inv.loyaltyFeed--; pet2.loyalty = Math.min(100, pet2.loyalty + 20);
-            Save.saveNow(); if (P.sfx) P.sfx.eat(); toast(`${sp.name} 충성도 +20 (${pet2.loyalty})`); draw(); if (onChanged) onChanged();
-          } else if (act === 'meat') {
-            if ((g2.inv.meat || 0) <= 0) return;
-            g2.inv.meat--; const s2 = M.petStats(pet2); pet2.hp = Math.min(s2.maxHp, pet2.hp + 60); pet2.loyalty = Math.min(100, pet2.loyalty + 10);
-            Save.saveNow(); if (P.sfx) P.sfx.eat(); toast(`${sp.name} HP·충성 회복! (충성 ${pet2.loyalty})`); draw(); if (onChanged) onChanged();
+            Save.saveNow(); if (P.sfx) P.sfx.eat(); toast(`${sp2.name} 충성도 +20 (${pet2.loyalty})`); draw(); if (onChanged) onChanged();
           } else if (act === 'apple') {
             if ((g2.inv.apple || 0) <= 0 || (pet2.bonus || 0) >= D.MAX_BONUS_FRUIT) return;
             g2.inv.apple--; pet2.bonus = (pet2.bonus || 0) + 1;
-            const s2 = M.petStats(pet2); pet2.hp = Math.min(pet2.hp, s2.maxHp);
-            Save.saveNow(); if (P.sfx) P.sfx.eat(); toast(`${sp.name} 성장 보정 +4%! (${pet2.bonus}/${D.MAX_BONUS_FRUIT})`); draw();
+            Save.saveNow(); if (P.sfx) P.sfx.eat(); toast(`${sp2.name} 성장 보정 +4%! (${pet2.bonus}/${D.MAX_BONUS_FRUIT})`); draw();
+          } else if (act === 'reset') {
+            if ((pet2.bonus || 0) <= 0) return;
+            pet2.bonus = 0; Save.saveNow(); if (P.sfx) P.sfx.click(); toast(`${sp2.name} 성장 보정을 초기화했어요`); draw();
           } else if (act === 'ridelearn') {
             const nr = D.RIDE_STAGES[pet2.ride]; if (!nr) return;
             const cost = Math.round(nr.cost * (g2.flags.doc_ride ? 0.7 : 1));
             if (pet2.lv < nr.lv || g2.stones < cost) { if (P.sfx) P.sfx.deny(); return; }
             g2.stones -= cost; pet2.ride++; Save.saveNow(); if (P.sfx) P.sfx.lvl(); updateHud();
-            toast(`${sp.name} ${nr.name} 학습 완료!`); draw();
-          } else if (act === 'rideset') {
-            g2.riding = isRiding ? null : pet2.id; Save.autosave(); if (P.sfx) P.sfx.click();
-            toast(isRiding ? '탑승을 풀었어요' : `${sp.name} 탑승! 이동속도 증가 + 전투 보너스`); draw(); if (onChanged) onChanged();
+            toast(`${sp2.name} ${nr.name} 학습 완료! 이제 1탭 탑승할 수 있어요`); draw();
           } else if (act === 'rebirth') {
-            if (pet2.lv < D.MAX_PET_LV || (pet2.rb || 0) >= D.MAX_PET_RB || g2.stones < D.PET_REBIRTH_COST) return;
-            const ok = await confirmSheet({ title: '펫 환생 (반로환동)', body: `<b>${sp.name} ${pet2.grade}</b>을(를) 환생시켜 Lv.1부터 다시 키워요.<br>· <b>부모 성장률 계승</b> — 각 성장 계수가 0~+0.15 상승 재추첨 (절대 하락 없음)<br>· <b>S+</b> 등급에 재도전 · 충성도 70 · 반로환동 칭호<br>· 🪨 ${D.PET_REBIRTH_COST} 소모 · 되돌릴 수 없어요.`, ok: '환생시키기', cancel: '취소', danger: true });
+            if (pet2.lv < D.maxPetLv(pet2) || (pet2.rb || 0) >= D.MAX_PET_RB || g2.stones < D.PET_REBIRTH_COST) return;
+            const ok = await confirmSheet({ title: '펫 환생 (반로환동)', body: `<b>${sp2.name} ${pet2.grade}</b>을(를) 환생시켜 Lv.1부터 다시 키워요.<br>· <b>부모 성장률 계승</b> — 각 성장 계수가 0~+0.15 상승 재추첨 (절대 하락 없음)<br>· <b>S+</b> 등급에 재도전 · 충성도 70 · 반로환동 칭호<br>· 🪨 ${D.PET_REBIRTH_COST} 소모 · 되돌릴 수 없어요.`, ok: '환생시키기', cancel: '취소', danger: true });
             if (!ok) return;
             g2.stones -= D.PET_REBIRTH_COST;
-            const idxP = g2.party.findIndex(x => x.id === id); const idxB = g2.box.findIndex(x => x.id === id);
+            const idxP = g2.party.findIndex(x => x.id === curId); const idxB = g2.box.findIndex(x => x.id === curId);
             const reborn = M.petRebirth(pet2);
             if (idxP >= 0) g2.party[idxP] = reborn; else g2.box[idxB] = reborn;
             Save.saveNow(); if (P.sfx) P.sfx.rebirth(); updateHud();
             openCaptureResult(reborn, idxP >= 0 ? 'party' : 'box');
             draw(); if (onChanged) onChanged();
           } else if (act === 'move') {
-            if (inParty) {
-              if (g2.party.length <= 0) return;
-              g2.party = g2.party.filter(x => x.id !== id); g2.box.push(pet2);
-              g2.lineup = g2.lineup.filter(l => !(l.t === 'pet' && l.id === id));
-              if (g2.riding === id) g2.riding = null;
+            if (inP2) {
+              if (g2.party.length <= 1) { toast('파티에는 최소 1마리가 있어야 해요'); return; }
+              g2.party = g2.party.filter(x => x.id !== curId); g2.box.push(pet2);
+              g2.lineup = g2.lineup.filter(l => !(l.t === 'pet' && l.id === curId));
+              if (g2.riding === curId) g2.riding = null;
             } else {
               if (g2.party.length >= D.PARTY_MAX) { if (P.sfx) P.sfx.deny(); toast('파티는 4마리까지예요'); return; }
-              g2.box = g2.box.filter(x => x.id !== id); g2.party.push(pet2);
+              g2.box = g2.box.filter(x => x.id !== curId); g2.party.push(pet2);
             }
-            Save.saveNow(); if (P.sfx) P.sfx.click(); toast(inParty ? '우리로 보냈어요' : '파티에 합류했어요'); draw(); if (onChanged) onChanged();
+            Save.saveNow(); if (P.sfx) P.sfx.click(); updateHud(); toast(inP2 ? '우리로 보냈어요' : '파티에 합류했어요'); draw(); if (onChanged) onChanged();
           } else if (act === 'release') {
             const val = M.releaseValue(pet2);
-            const ok = await confirmSheet({ title: '정말 놓아줄까요?', body: `<b>${sp.name} Lv.${pet2.lv} ${pet2.grade}</b>을(를) 놓아주면 석기 <b>🪨 ${val}</b>을(를) 받아요. 되돌릴 수 없어요.`, ok: `놓아주기 (+${val})`, cancel: '취소', danger: true });
+            const ok = await confirmSheet({ title: '정말 놓아줄까요?', body: `<b>${sp2.name} Lv.${pet2.lv} ${pet2.grade}</b>을(를) 놓아주면 석기 <b>🪨 ${val}</b>을(를) 받아요. 되돌릴 수 없어요.`, ok: `놓아주기 (+${val})`, cancel: '취소', danger: true });
             if (!ok) return;
-            g2.party = g2.party.filter(x => x.id !== id); g2.box = g2.box.filter(x => x.id !== id);
-            g2.lineup = g2.lineup.filter(l => !(l.t === 'pet' && l.id === id));
-            if (g2.riding === id) g2.riding = null;
+            g2.party = g2.party.filter(x => x.id !== curId); g2.box = g2.box.filter(x => x.id !== curId);
+            g2.lineup = g2.lineup.filter(l => !(l.t === 'pet' && l.id === curId));
+            if (g2.riding === curId) g2.riding = null;
             Save.addStones(val); Save.saveNow(); if (P.sfx) P.sfx.coin(); updateHud();
             toast(`석기 ${val}개를 받았어요`); h.close(); if (onChanged) onChanged();
           }
@@ -854,67 +1134,106 @@
     });
   }
 
-  /* ---------------- 환생 제단 (정령왕) ---------------- */
+  /* ---------------- 환생 제단 (정령왕) — v4.0 퀘스트라인 환생 비율 + 환포 보너스 ---------------- */
+  function rebirthRequirement(g) {
+    const next = (g.rb || 0) + 1;
+    if (next > D.MAX_REBIRTH) return { ok: false, reason: '최대 환생 달성!' };
+    if (next <= 5) {
+      if (g.lv < D.REBIRTH_LV) return { ok: false, reason: `Lv.${D.REBIRTH_LV} 이상 필요` };
+      if (!(P.Quest && P.Quest.tokensAll(g))) return { ok: false, reason: '4대 증표 필요 (퀘스트라인)' };
+    } else {
+      if (g.rb < 5) return { ok: false, reason: '5환생 이상 필요' };
+      if (g.lv < 110) return { ok: false, reason: 'Lv.110 이상 필요' };
+    }
+    return { ok: true };
+  }
+  /** v4.0 환생 초기 스탯 = ⌊현재 누적 스탯 ÷ 환생 비율⌋ + 퀘스트 보너스 환포 (미분배 스탯은 소멸) */
+  function rebirthPoints(g) {
+    const stage = D.rbStage((g.rb || 0) + 1);
+    const allocSum = (g.alloc.hp || 0) + (g.alloc.atk || 0) + (g.alloc.def || 0) + (g.alloc.spd || 0);
+    const base = Math.floor(allocSum / stage.ratio);
+    const quest = (g.qline && g.qline.bonus) || 0;
+    const free = g.statPts || 0;
+    return { stage, allocSum, base, quest, total: base + quest, freeLost: free, bonusList: P.Quest && P.Quest.bonusList ? P.Quest.bonusList(g) : [] };
+  }
   function openRebirth() {
     openSheet((sheet, h) => {
       const draw = () => {
-        const g = P.G; const st = M.heroStats(g);
-        const can = g.lv >= D.MAX_LV && g.rb < D.MAX_REBIRTH;
-        const totalAlloc = g.alloc.hp + g.alloc.atk + g.alloc.def + g.alloc.spd;
-        const inherit = { hp: Math.round(g.alloc.hp * 0.25), atk: Math.round(g.alloc.atk * 0.25), def: Math.round(g.alloc.def * 0.25), spd: Math.round(g.alloc.spd * 0.25) };
-        const gift = D.REBIRTH_GIFTS[g.rb + 1];
+        const g = P.G;
+        const req = rebirthRequirement(g);
+        const rp = rebirthPoints(g);
+        const stage = rp.stage;
+        const gift = D.REBIRTH_GIFTS[(g.rb || 0) + 1];
+        const tokens = (g.qline && g.qline.tokens) || {};
+        const bonusTxt = rp.bonusList.length ? rp.bonusList.map(b => `${b.title} +${b.pts}P`).join(' · ') : '없음';
         sheet.innerHTML = `<div class="sheet-head"><h3>🌀 환생 제단 <span style="font-size:14px;color:#a85f1c">${g.rb}/${D.MAX_REBIRTH}환생</span></h3><button class="sheet-x" data-x>✕</button></div>
           <div class="sheet-body">
-            <div class="dlg-text">"태초의 아이야, 별이 지고 다시 뜨는 법. 네가 쌓은 힘의 일부를 <b>영구한 가호</b>로 새기고 Lv.1부터 새 길을 걷게 하마."<br><span style="font-size:12.5px;color:#6f5638">— 정령왕</span></div>
+            <div class="dlg-text">"태초의 아이야, 별이 지고 다시 뜨는 법. 네가 쌓은 힘의 일부를 <b>환생 초기 스탯</b>으로 새기고 Lv.1부터 새 길을 걷게 하마."<br><span style="font-size:12.5px;color:#6f5638">— 정령왕</span></div>
             <div class="stat-grid">
               <div class="stat-box"><small>현재 레벨</small><b>${g.lv}</b></div>
-              <div class="stat-box"><small>환생 횟수</small><b>${g.rb}/${D.MAX_REBIRTH}</b></div>
-              <div class="stat-box"><small>칭호</small><b style="font-size:13px">${D.TITLES[g.rb]}</b></div>
-              <div class="stat-box"><small>환생 오라</small><b>+${g.rb * 3}%</b></div>
+              <div class="stat-box"><small>다음 단계</small><b style="color:${stage.color}">${stage.roman} ${stage.colorName}</b></div>
+              <div class="stat-box"><small>환포 비율</small><b>1/${stage.ratio}</b></div>
+              <div class="stat-box"><small>예상 초기 스탯</small><b>${rp.total} P</b></div>
             </div>
             <div class="hint-card">
-              <b>환생 조건</b>: Lv.${D.MAX_LV} 이상 · ${g.rb}/${D.MAX_REBIRTH}회<br>
-              <b>계승</b>: 투자 스탯의 25%를 영구 보너스로 계승 (${totalAlloc} P → 체 ${inherit.hp} / 완 ${inherit.atk} / 건 ${inherit.def} / 순 ${inherit.spd})<br>
-              <b>새 출발</b>: Lv.1 · 자유 스탯 ${(g.rb + 1) * 10}P · MP 최대치 +10 · 환생 오라 +3%<br>
-              <b>환생 선물</b>: ${gift ? gift.label : '-'}<br>
-              <b>칭호</b>: ${D.TITLES[g.rb + 1] || D.TITLES[D.MAX_REBIRTH]}
+              <b>환생 조건</b>: ${req.ok ? '<span style="color:#2f6a2a;font-weight:800">충족 ✓</span>' : `<span style="color:#b23a22;font-weight:800">${req.reason}</span>`} · 4대 증표 ${P.Quest.TOKEN_KEYS.map(k => `<span class="tag ${tokens[k] ? 'green' : ''}">${P.Quest.TOKEN_NAMES[k]}</span>`).join(' ')}<br>
+              <b>환생 초기 스탯</b> = 기본 환포 <b>${rp.base} P</b> (투자 스탯 ${rp.allocSum} P ÷ ${stage.ratio}) + 퀘스트 보너스 환포 <b>${rp.quest} P</b> (${bonusTxt}) = <b style="color:#2f6a2a">${rp.total} P</b><br>
+              ⚠️ 미분배 스탯 <b>${rp.freeLost} P</b>는 환생 시 <b>소멸</b> — 환생 전에 다 써 주세요!<br>
+              🔄 환생 완료 시 <b>퀘스트 클리어 기록·환포 보너스 초기화</b> → 다음 환생에서 환포 보너스 퀘스트를 다시 클리어해 누적 가능<br>
+              <b>새 출발</b>: Lv.1 · 초기 스탯 ${rp.total}P · MP 최대치 +10 · 환생 오라 +3% · 닉네임 색 ${stage.colorName} ${stage.roman} · 최대 레벨 Lv.${D.maxHeroLv((g.rb || 0) + 1)}<br>
+              <b>환생 선물</b>: ${gift ? gift.label : '-'}${g.autoStat ? '<br>⚡ 자동 분배 ON — 환생 후 초기 스탯이 활성 프리셋 비율로 즉시 분배됩니다.' : ''}
             </div>
             <div class="dlg-acts">
-              <button class="btn btn-primary btn-xl" data-rebirth ${can ? '' : 'disabled'}>${g.rb >= D.MAX_REBIRTH ? '최대 환생 달성!' : g.lv < D.MAX_LV ? `Lv.${D.MAX_LV} 이상 필요` : '🌀 환생하기'}</button>
+              <button class="btn btn-primary btn-xl" data-rebirth ${req.ok ? '' : 'disabled'}>${req.ok ? `🌀 ${stage.roman} 환생하기 (초기 스탯 ${rp.total}P)` : (g.rb >= D.MAX_REBIRTH ? '최대 환생 달성!' : req.reason)}</button>
               <button class="btn btn-ghost" data-x2>나중에 할게요</button>
             </div>
           </div>`;
         sheet.querySelector('[data-x]').onclick = () => h.close();
         sheet.querySelector('[data-x2]').onclick = () => h.close();
         sheet.querySelector('[data-rebirth]').onclick = async () => {
-          const ok = await confirmSheet({ title: '정말 환생할까요?', body: `Lv.${g.lv}과 현재 스탯의 75%가 사라지고 Lv.1로 돌아가요.<br>대신 <b>투자 스탯의 25%</b>가 영구 보너스로 남고, <b>${gift ? gift.label : ''}</b>을(를) 받아요.`, ok: '환생하기', cancel: '취소', danger: true });
+          const ok = await confirmSheet({ title: '정말 환생할까요?', body: `Lv.${g.lv}이 Lv.1로 돌아가요. 초기 스탯 <b>${rp.total}P</b> (기본 ${rp.base} + 퀘스트 보너스 ${rp.quest})를 받고, <b>${gift ? gift.label : ''}</b>을(를) 받아요.<br>미분배 스탯 ${rp.freeLost}P는 소멸하고, 퀘스트 클리어 기록이 초기화됩니다.`, ok: '환생하기', cancel: '취소', danger: true });
           if (!ok) return;
-          doRebirth(); h.close();
+          const done = await doRebirth(); if (done) h.close();
         };
       };
       draw();
     });
   }
-  function doRebirth() {
+  async function doRebirth(opts) {
+    opts = opts || {};
     const g = P.G;
-    g.rbStats = { hp: g.rbStats.hp + Math.round(g.alloc.hp * 0.25), atk: g.rbStats.atk + Math.round(g.alloc.atk * 0.25), def: g.rbStats.def + Math.round(g.alloc.def * 0.25), spd: g.rbStats.spd + Math.round(g.alloc.spd * 0.25) };
-    g.rb++; g.lv = 1; g.exp = 0; g.alloc = { hp: 0, atk: 0, def: 0, spd: 0 }; g.statPts = g.rb * 10;
+    const req = rebirthRequirement(g);
+    if (!req.ok) { toast('🌀 환생 조건 미달 — ' + req.reason); return false; }
+    const rp = rebirthPoints(g);
+    const stage = rp.stage;
+    /* v4.0: 환생 초기 스탯 = 기본 환포(스탯 ÷ 비율) + 퀘스트 보너스 환포 · 미분배 스탯은 소멸 */
+    g.rb++; g.lv = 1; g.exp = 0; g.alloc = { hp: 0, atk: 0, def: 0, spd: 0 }; g.statPts = rp.total;
+    /* 환생 완료: 퀘스트 클리어 기록·환포 보너스·증표 초기화 (다음 환생 때 다시 클리어해 누적 가능) */
+    if (g.qline && P.Quest) {
+      g.qline.done = {}; g.qline.bonus = 0; g.qline.bonusFrom = {}; g.qline.cur = null;
+      P.Quest.TOKEN_KEYS.forEach(k => { g.qline.tokens[k] = false; });
+    }
+    /* ⚡ 자동 분배 ON이면 환생 직후 초기 스탯을 활성 프리셋 비율로 즉시 분배 */
+    if (g.autoStat) Save.autoSpendStats(g);
     const hs = M.heroStats(g); g.hp = hs.maxHp; g.mp = hs.maxMp;
     const gift = D.REBIRTH_GIFTS[g.rb];
     let res = null;
     if (gift) res = Save.givePet(gift.sp, 10, gift.minGrade);
     Save.saveNow(); if (P.sfx) P.sfx.rebirth(); updateHud();
-    toast(`🌀 ${g.rb}환생 완료! 칭호: ${D.TITLES[g.rb]}`);
-    openSheet((s2, h2) => {
-      s2.innerHTML = `<div class="sheet-head"><h3>🌀 ${g.rb}환생 완료!</h3></div>
-        <div class="sheet-body plain">
-          <div class="dlg-text" style="text-align:center"><b>${D.TITLES[g.rb]}</b> 칭호 획득!<br>환생 오라 +${g.rb * 3}% · 자유 스탯 ${g.statPts}P · MP +10</div>
-          ${res ? `<div class="hint-card" style="text-align:center">🎁 환생 선물: <b>${D.SPECIES[res.pet.sp].name}</b> ${gb(res.pet.grade)} ${res.where === 'party' ? '(파티 합류)' : '(우리로 이동)'}</div>` : ''}
-          <div class="sheet-body" style="padding:0">${res ? growthBlockHtml(res.pet) : ''}</div>
-          <button class="btn btn-primary btn-xl" data-ok>새로운 시작!</button>
-        </div>`;
-      s2.querySelector('[data-ok]').onclick = () => h2.close();
-    }, { center: true });
+    toast(`🌀 ${g.rb}환생 완료! ${stage.roman} ${stage.colorName} · 초기 스탯 ${rp.total}P (기본 ${rp.base} + 보너스 ${rp.quest}) · 최대 Lv.${D.maxHeroLv(g.rb)}`, 3000);
+    if (!opts.auto) {
+      openSheet((s2, h2) => {
+        s2.innerHTML = `<div class="sheet-head"><h3>🌀 ${g.rb}환생 완료!</h3></div>
+          <div class="sheet-body plain">
+            <div class="dlg-text" style="text-align:center"><b style="color:${stage.color}">${stage.roman} ${D.TITLES[g.rb]}</b> 칭호 획득!<br>초기 스탯 <b>${rp.total}P</b> = 기본 ${rp.base} + 퀘스트 보너스 ${rp.quest} · 환생 오라 +${g.rb * 3}% · 최대 레벨 Lv.${D.maxHeroLv(g.rb)}<br><span style="font-size:12px;color:#8a3a1a">${rp.freeLost > 0 ? `미분배 스탯 ${rp.freeLost}P는 소멸했어요 · ` : ''}퀘스트 클리어 기록 초기화 완료 → 다음 환생에 다시 누적 가능!</span></div>
+            ${res ? `<div class="hint-card" style="text-align:center">🎁 환생 선물: <b>${D.SPECIES[res.pet.sp].name}</b> ${gb(res.pet.grade)} ${res.where === 'party' ? '(파티 합류)' : '(우리로 이동)'}</div>` : ''}
+            <div class="sheet-body" style="padding:0">${res ? growthBlockHtml(res.pet) : ''}</div>
+            <button class="btn btn-primary btn-xl" data-ok>새로운 시작!</button>
+          </div>`;
+        s2.querySelector('[data-ok]').onclick = () => h2.close();
+      }, { center: true });
+    }
+    return true;
   }
 
   /* ---------------- 공헌도 의뢰 (족장) ---------------- */
@@ -985,6 +1304,7 @@
       const draw = () => {
         const g = P.G; const q = g.quest;
         const mails = [];
+        const qc = P.Quest ? P.Quest.questMeta(g).cur : null;
         if (q) {
           const prog = Save.questProgressValue(q); const done = Save.questComplete(q);
           if (done) mails.push({ icon: '🎁', from: '족장', subject: `[의뢰 보상] ${q.title}`, body: `목표 ${q.need}개를 모두 채웠어요! <b>공헌도 +${q.contrib}</b> · <b>🪨 +${q.stones}</b> · <b>명성 +${q.fame}</b>을 받을 수 있어요.`, isNew: true, btn: '🎁 의뢰 보상 받기', act: 'quest' });
@@ -1016,10 +1336,26 @@
                 </div>
               </div>`).join('')}
             </div>
+            <div class="mail-card qline-card">
+              <div class="mail-ic">🎯</div>
+              <div class="mail-main">
+                <div class="mail-from">뿌야의 여정 · 퀘스트라인</div>
+                <div class="mail-subject">${qc ? `[${qc.q.chapter}] ${esc(qc.q.title)}` : '🎉 모든 퀘스트라인 완료!'}</div>
+                <div class="mail-body">${qc ? `다음 단계: <b>${esc(qc.step.label)}</b><br>${esc(qc.q.desc)}` : '여정의 끝에 섰어요.'}</div>
+                <div class="mail-acts">
+                  <button class="btn btn-primary sm" data-openquestline>🎯 퀘스트라인 열기</button>
+                  <button class="btn btn-primary sm" data-mailauto>▶ 자동 진행 시작</button>
+                </div>
+              </div>
+            </div>
             <button class="btn btn-ghost" data-openquests>📜 족장의 공헌도 의뢰함 전체 보기</button>
           </div>`;
         sheet.querySelector('[data-x]').onclick = () => h.close();
         sheet.querySelector('[data-openquests]').onclick = () => { h.close(); openFromDock('mail', openQuests); };
+        const qlOpen = sheet.querySelector('[data-openquestline]');
+        if (qlOpen) qlOpen.onclick = () => { h.close(); openQuestLine(); };
+        const qlAuto = sheet.querySelector('[data-mailauto]');
+        if (qlAuto) qlAuto.onclick = () => { h.close(); if (P.Quest) P.Quest.startAuto(); };
         $$('[data-mail]', sheet).forEach(b => b.onclick = () => {
           const m = mails[+b.dataset.mail]; if (!m) return;
           if (m.act === 'quest') {
@@ -1045,24 +1381,28 @@
   }
 
   /* ---------------- 사냥봇 대기 광장 ---------------- */
+  /* ---------------- 사냥봇 대기 광장 (v4.0: 기본 동행 봇 1명 · 나머지는 자유 ON/OFF) ---------------- */
   function openBots() {
     openSheet((sheet, h) => {
+      sheet.classList.add('sheet-v4');
       const draw = () => {
         const g = P.G;
         const inLine = id => g.lineup.some(l => l.t === 'bot' && l.id === id);
-        sheet.innerHTML = `<div class="sheet-head"><h3>🤖 사냥봇 대기 광장</h3><button class="sheet-x" data-x>✕</button></div>
+        const nBots = g.lineup.filter(l => l.t === 'bot').length;
+        sheet.innerHTML = `<div class="sheet-head"><h3>🤖 동행(봇) · 사냥봇 대기 광장</h3><button class="sheet-x" data-x>✕</button></div>
           <div class="sheet-body">
-            <div class="hint-card">1탭으로 <b>AI 사냥봇 동료</b>를 출전 슬롯(최대 4명)에 합류시켜 함께 5인 파티 사냥! 사냥봇은 주인공 레벨에 맞춰 성장해요.<br>현재 출전: <b>${g.lineup.filter(l => l.t === 'bot').length}명</b> / 슬롯 ${g.lineup.length}/${D.LINEUP_MAX}</div>
+            <div class="hint-card">기본 동행 봇은 <b>1명</b> — 나머지는 여기서 언제든 추가 ON/OFF 할 수 있어요 (출전 슬롯 최대 4).<br>현재 동행 봇: <b>${nBots}명</b> / 슬롯 ${g.lineup.length}/${D.LINEUP_MAX}</div>
             ${D.BOTS.map(bd => {
               const st = M.botStats(bd.id, g.lv); const on = inLine(bd.id);
               return `<div class="bot-row ${on ? 'on' : ''}">
                 <div class="bot-art">${bd.emoji}</div>
                 <div class="bot-main">
-                  <div class="bot-name">${bd.name} <span class="tag">${bd.role}</span> <span class="tag">Lv.${g.lv}</span></div>
+                  <div class="bot-name">${bd.name} <span class="tag">${bd.role}</span> <span class="tag">Lv.${g.lv}</span>${on ? '<span class="tag green">동행 중</span>' : ''}</div>
                   <div class="bot-desc">${bd.desc} · ✨${bd.skill.name} — ${bd.skill.desc}</div>
                   <div class="bot-stat"><span>HP <i>${st.maxHp}</i></span><span>공격 <i>${st.atk}</i></span><span>방어 <i>${st.def}</i></span><span>순발 <i>${st.spd}</i></span></div>
                 </div>
-                <button class="btn ${on ? 'btn-ghost' : 'btn-primary'} sm" data-bot="${bd.id}" ${!on && g.lineup.length >= D.LINEUP_MAX ? 'disabled' : ''}>${on ? '빼기' : '합류'}</button>
+                <button class="btn ${on ? 'btn-ghost' : 'btn-primary'} sm" data-bot="${bd.id}">${on ? '동행 중' : '합류'}</button>
+                ${on ? `<button class="btn btn-ghost sm" data-bot-off="${bd.id}">빼기</button>` : ''}
               </div>`;
             }).join('')}
             <button class="btn btn-ghost" data-lineup>🪺 출전 편성 열기</button>
@@ -1070,10 +1410,19 @@
         sheet.querySelector('[data-x]').onclick = () => h.close();
         sheet.querySelector('[data-lineup]').onclick = () => { h.close(); openKeeper('lineup'); };
         $$('[data-bot]', sheet).forEach(b => b.onclick = () => {
-          const id = b.dataset.bot; const idx = g.lineup.findIndex(l => l.t === 'bot' && l.id === id);
-          if (idx >= 0) g.lineup.splice(idx, 1);
-          else { if (g.lineup.length >= D.LINEUP_MAX) { toast('출전 슬롯이 가득 찼어요'); return; } g.lineup.push({ t: 'bot', id }); if (P.sfx) P.sfx.bot(); toast(`${D.BOT_MAP[id].name} 합류!`); }
-          Save.autosave(); if (P.sfx) P.sfx.click(); draw();
+          const id = b.dataset.bot; const g2 = P.G;
+          g2.flags.botManual = true;
+          if (g2.lineup.some(l => l.t === 'bot' && l.id === id)) { toast(`${D.BOT_MAP[id].name}은(는) 이미 동행 중이에요`); return; }
+          if (g2.lineup.length >= D.LINEUP_MAX) { toast('출전 슬롯이 가득 찼어요'); return; }
+          g2.lineup.push({ t: 'bot', id }); if (P.sfx) P.sfx.bot(); toast(`${D.BOT_MAP[id].name} 합류!`);
+          Save.autosave(); draw();
+        });
+        $$('[data-bot-off]', sheet).forEach(b => b.onclick = () => {
+          const id = b.dataset.botOff; const g2 = P.G;
+          g2.flags.botManual = true;
+          g2.lineup = g2.lineup.filter(l => !(l.t === 'bot' && l.id === id));
+          if (P.sfx) P.sfx.click(); toast(`${D.BOT_MAP[id].name} 동행 해제`);
+          Save.autosave(); draw();
         });
       };
       draw();
@@ -1158,36 +1507,98 @@
     c.strokeStyle = 'rgba(110,77,47,.85)'; c.lineWidth = 2; c.strokeRect(1, 1, W - 2, H - 2);
     c.textAlign = 'start'; c.textBaseline = 'alphabetic';
   }
+  /* =====================================================================
+     v4.0 위치이동 시트 (`워프`/`맵` 연동) — 좌측 4탭: 사냥터 이동 / 마을 이동 / 포획 이동 / 환생 이동
+     (v3 테스트 호환: 제목에 '워프', [data-warp="meadow"] 버튼 유지)
+     ===================================================================== */
+  function warpCostFree(mapId) {
+    const curId = (P.World.cur && P.World.cur.id) || (P.G && P.G.map);
+    return curId === 'village' || curId === mapId;
+  }
+  function doSheetWarp(h, mapId, pos, opts) {
+    opts = opts || {};
+    const g = P.G;
+    if (!warpCostFree(mapId)) {
+      if ((g.inv.warpFeather || 0) <= 0) { toast('🕊️ 워프 깃털이 없어요 — 마을 워프 석비는 무료!'); if (P.sfx) P.sfx.deny(); return false; }
+      g.inv.warpFeather--; Save.saveNow(); updateHud();
+    }
+    if (!opts.keepZone) P.app.captureZone = null;
+    h.close();
+    if (P.sfx) P.sfx.warp();
+    P.World.warpTo(mapId, pos);
+    return true;
+  }
   function openWarp() {
     openSheet((sheet, h) => {
-      const curId = P.World.cur ? P.World.cur.id : (P.G && P.G.map);
-      const g = P.G; const free = curId === 'village'; const feathers = free ? null : (g.inv.warpFeather || 0);
-      sheet.innerHTML = `<div class="sheet-head"><h3>🌀 월드 워프 포탈</h3><button class="sheet-x" data-x>✕</button></div>
-        <div class="sheet-body">
-          <div class="hint-card">${free ? '마을 <b>워프 석비</b>는 <b>무료</b>! 1탭으로 어느 구역이든 이동해요.' : `여기서는 워프 깃털 <b>🕊️ ${feathers}개</b>가 필요해요 (마을 석비는 무료). 포탈 패드를 밟거나 터치해도 이어진 구역으로 이동!`}</div>
-          <div class="warp-list">
-            ${D.MAP_ORDER.map(id => {
-              const m = D.MAPS[id]; const here = id === curId;
-              const canGo = here ? false : (free || feathers > 0);
-              return `<div class="warp-row ${here ? 'here' : ''}">
-                <div class="wp-ic">${m.icon}</div>
-                <div class="wp-main"><b>${m.name}</b><small>${m.sub} · ${m.hint}</small></div>
-                ${here ? '<span class="tag green">현재 위치</span>' : `<button class="btn btn-primary sm" data-warp="${id}" ${canGo ? '' : 'disabled'}>${free ? '이동' : '🕊️ 이동'}</button>`}
-              </div>`;
-            }).join('')}
-          </div>
-        </div>`;
-      sheet.querySelector('[data-x]').onclick = () => h.close();
-      $$('[data-warp]', sheet).forEach(b => b.onclick = () => {
-        const id = b.dataset.warp;
-        if (!free) {
-          if ((P.G.inv.warpFeather || 0) <= 0) { toast('🕊️ 워프 깃털이 없어요 — 만물 상점에서 살 수 있어요'); return; }
-          P.G.inv.warpFeather--; Save.saveNow(); updateHud();
+      sheet.classList.add('sheet-v4');
+      let tab = 'hunt', capFam = D.CAPTURE_FAMILIES[0];
+      const draw = () => {
+        const g = P.G;
+        let content = '';
+        if (tab === 'hunt') {
+          content = `<div class="warp-grid">${D.HUNT_ZONES.map(z => {
+            const ok = g.lv >= z.lv;
+            const attr = z.warpKey ? `data-warp="${z.warpKey}"` : `data-hunt="${z.id}"`;
+            return `<button class="warp-card ${ok ? '' : 'locked'}" ${attr} data-lv="${z.lv}">
+              <b>[${z.band}] ${esc(z.name)}</b><small>조건 ${z.lv}레벨${ok ? '' : ' · 🔒'}</small></button>`;
+          }).join('')}</div>`;
+        } else if (tab === 'village') {
+          content = `<div class="warp-grid">${D.VILLAGE_AREAS.map(v => `<button class="warp-card" data-varea="${v.id}"><b>&lt; ${esc(v.name)} &gt;</b><small>조건 ${v.lv}레벨</small></button>`).join('')}</div>`;
+        } else if (tab === 'capture') {
+          const sps = D.SPECIES_LIST.filter(id => D.SPECIES[id].family === capFam && D.SPECIES[id].zone);
+          content = `<div class="capfam-row">${D.CAPTURE_FAMILIES.map(f => `<button class="capfam ${capFam === f ? 'on' : ''}" data-fam="${f}">${D.FAMILIES[f].icon} ${D.FAMILIES[f].name.replace('류', '')}</button>`).join('')}</div>
+            <div class="warp-grid">${sps.map(id => {
+              const sp = D.SPECIES[id]; const z = sp.zone; const ok = g.lv >= z.lv;
+              return `<button class="warp-card cap-card ${ok ? '' : 'locked'}" data-cap="${id}" data-lv="${z.lv}">
+                <b>${esc(sp.name)} <em>(${M.vecString(sp.attr || M.vecFromEl(sp.el))})</em></b>
+                <small>${esc(z.name)} (${z.x}, ${z.y})</small>
+                <small>조건 ${z.lv}레벨 · ★Lv.1 출현 ↑</small></button>`;
+            }).join('')}</div>`;
+        } else {
+          content = `<div class="warp-grid">${D.REBIRTH_CAVES.map(c => {
+            const ok = g.lv >= c.lv && (!c.rbMin || g.rb >= c.rbMin);
+            return `<button class="warp-card ${ok ? '' : 'locked'}" data-rbcave="${c.id}"><b>&lt; ${c.icon} ${esc(c.name)} &gt;</b><small>조건 ${c.lv}레벨${c.rbMin ? ` · ${c.rbMin}환생 이상` : ''}${ok ? '' : ' · 🔒'}</small></button>`;
+          }).join('')}</div>`;
         }
-        h.close();
-        if (P.sfx) P.sfx.warp();
-        P.World.warpTo(id);
-      });
+        sheet.innerHTML = `<div class="sheet-head"><h3>🧭 위치이동 <span style="font-size:13px">워프</span></h3><button class="sheet-x" data-x>✕</button></div>
+          <div class="v4-main">
+            <nav class="v4-side v4-side-left">
+              <button class="vs-tab ${tab === 'hunt' ? 'on' : ''}" data-wtab="hunt">사냥터 이동</button>
+              <button class="vs-tab ${tab === 'village' ? 'on' : ''}" data-wtab="village">마을 이동</button>
+              <button class="vs-tab ${tab === 'capture' ? 'on' : ''}" data-wtab="capture">+ 포획 이동</button>
+              <button class="vs-tab ${tab === 'rebirth' ? 'on' : ''}" data-wtab="rebirth">환생 이동</button>
+            </nav>
+            <div class="v4-content warp-content">${content}</div>
+          </div>`;
+        sheet.querySelector('[data-x]').onclick = () => h.close();
+        $$('[data-wtab]', sheet).forEach(b => b.onclick = () => { tab = b.dataset.wtab; if (P.sfx) P.sfx.click(); draw(); });
+        $$('[data-fam]', sheet).forEach(b => b.onclick = () => { capFam = b.dataset.fam; if (P.sfx) P.sfx.click(); draw(); });
+        $$('[data-warp]', sheet).forEach(b => b.onclick = () => { doSheetWarp(h, b.dataset.warp, null); });
+        $$('[data-hunt]', sheet).forEach(b => b.onclick = () => {
+          const z = D.HUNT_ZONES.find(x => x.id === b.dataset.hunt); if (!z) return;
+          if (g.lv < z.lv) { toast(`Lv.${z.lv} 이상이 필요해요`); if (P.sfx) P.sfx.deny(); return; }
+          doSheetWarp(h, z.map, { x: z.at[0] * P.World.TILE, y: z.at[1] * P.World.TILE });
+        });
+        $$('[data-varea]', sheet).forEach(b => b.onclick = () => {
+          const v = D.VILLAGE_AREAS.find(x => x.id === b.dataset.varea); if (!v) return;
+          doSheetWarp(h, 'village', { x: v.at[0] * P.World.TILE, y: v.at[1] * P.World.TILE });
+        });
+        $$('[data-cap]', sheet).forEach(b => b.onclick = () => {
+          const id = b.dataset.cap; const sp = D.SPECIES[id]; const z = sp.zone; if (!z) return;
+          if (g.lv < z.lv) { toast(`Lv.${z.lv} 이상이 필요해요 (권장 ${z.lv}레벨)`); if (P.sfx) P.sfx.deny(); return; }
+          P.app.captureZone = { map: z.map, sp: id };
+          if (doSheetWarp(h, z.map, { x: z.x * P.World.TILE, y: z.y * P.World.TILE }, { keepZone: true })) {
+            toast(`🎯 포획 구역: ${sp.name} — ★Lv.1 베이비 출현 확률 UP!`, 2600);
+            updateHud();
+          }
+        });
+        $$('[data-rbcave]', sheet).forEach(b => b.onclick = () => {
+          const c = D.REBIRTH_CAVES.find(x => x.id === b.dataset.rbcave); if (!c) return;
+          if (g.lv < c.lv || (c.rbMin && g.rb < c.rbMin)) { toast(`조건 미달 — Lv.${c.lv}${c.rbMin ? ` · ${c.rbMin}환생 이상` : ''}`); if (P.sfx) P.sfx.deny(); return; }
+          doSheetWarp(h, c.map, { x: c.at[0] * P.World.TILE, y: c.at[1] * P.World.TILE });
+        });
+      };
+      draw();
     });
   }
 
@@ -1200,6 +1611,7 @@
           <div class="sheet-body">
             <div class="set-row"><div class="set-main"><b>효과음</b><small>WebAudio 합성 사운드 (외부 음원 없음)</small></div><button class="switch ${P.audio.isOn() ? 'on' : ''}" data-sound></button></div>
             <div class="set-row"><div class="set-main"><b>자동사냥 AI (AUTO)</b><small>전투에서 주인공·펫·사냥봇이 자동으로 싸워요</small></div><button class="switch ${g.cfg.auto ? 'on' : ''}" data-auto></button></div>
+            <div class="set-row"><div class="set-main"><b>경험치 배율</b><small>정통 ×1 (기본) / 쾌속 ×2 · 환생 초보자 버프(0환 +100% · 1환 +60% · 2환 +30%)는 별도 적용</small></div><div class="expmode-row"><button class="btn sm ${(g.cfg.expMode || 1) === 1 ? 'btn-primary' : 'btn-ghost'}" data-expmode="1">정통 ×1</button><button class="btn sm ${g.cfg.expMode === 2 ? 'btn-primary' : 'btn-ghost'}" data-expmode="2">쾌속 ×2</button></div></div>
             <div class="set-row"><div class="set-main"><b>저장 슬롯 ${Save.getActiveSlot() + 1}</b><small>자동 저장 중 · 마지막 저장 ${fmtTime(g.savedAt)}</small></div><button class="btn btn-primary sm" data-save>저장</button></div>
             <div class="slot-title">📤 내보내기 (저장 코드)</div>
             <textarea class="code-area" id="exp-code" readonly></textarea>
@@ -1221,6 +1633,7 @@
           const on = P.audio.toggle(); g.cfg.sound = on; Save.saveNow(); updateHud(); draw();
         };
         sheet.querySelector('[data-auto]').onclick = () => { P.Battle.toggleAuto(); Save.saveNow(); draw(); };
+        $$('[data-expmode]', sheet).forEach(b => b.onclick = () => { g.cfg.expMode = +b.dataset.expmode; Save.saveNow(); if (P.sfx) P.sfx.click(); draw(); toast(`경험치 배율: ${g.cfg.expMode === 2 ? '쾌속 ×2' : '정통 ×1'}`); });
         sheet.querySelector('[data-save]').onclick = () => { Save.saveNow(); if (P.sfx) P.sfx.coin(); toast('저장했어요!'); draw(); };
         sheet.querySelector('[data-copy]').onclick = async () => {
           const ta = sheet.querySelector('#exp-code'); ta.focus(); ta.select();
@@ -1262,6 +1675,342 @@
     });
   }
 
+  /* =====================================================================
+     v4.0 전투설정 시트 — 3탭(기본설정 / 기타설정 / 페트설정)
+     · 펫 포획 모드 ON + 레벨 조건 → AI모드·제자리 전투에서 주인공이 올가미 자동 투척
+     · 기본값은 P.G.cfg.bs (D.BATTLE_SETTINGS_DEFAULT) 에 저장·유지
+     ===================================================================== */
+  function openBattleSettings() {
+    openSheet((sheet, h) => {
+      sheet.classList.add('sheet-v4');
+      let tab = 'base';
+      const bs = () => { const g = P.G; if (!g.cfg) g.cfg = {}; if (!g.cfg.bs) g.cfg.bs = Object.assign({}, D.BATTLE_SETTINGS_DEFAULT); return g.cfg.bs; };
+      const chk = (key, label) => `<div class="bs-row"><button class="bs-chk ${bs()[key] ? 'on' : ''}" data-bs-chk="${key}">${bs()[key] ? '✔' : ''}</button><span class="bs-label">${label}</span></div>`;
+      const pct = (key, min, max, step) => `<div class="bs-num"><button data-bs-dec="${key}" data-min="${min == null ? 0 : min}" data-step="${step || 5}">−</button><b data-bs-val="${key}">${bs()[key]}%</b><button data-bs-inc="${key}" data-max="${max == null ? 100 : max}" data-step="${step || 5}">+</button></div>`;
+      const lvnum = (key) => `<div class="bs-num"><button data-bs-dec="${key}" data-min="1" data-step="1" data-isint="1">−</button><b data-bs-val="${key}">${bs()[key]}</b><button data-bs-inc="${key}" data-max="150" data-step="1" data-isint="1">+</button></div>`;
+      const sel = (key, opts) => `<select class="bs-sel" data-bs-sel="${key}">${opts.map(([v, t]) => `<option value="${v}" ${bs()[key] === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+      const draw = () => {
+        let body = '';
+        if (tab === 'base') {
+          body = `<div class="bs-sec">나의행동</div>
+            <div class="bs-line"><span class="bs-k">첫턴행동</span>${sel('heroFirst', [['spell', '주술 사용'], ['attack', '일반 공격'], ['guard', '방어']])}<span class="bs-k">일반행동</span>${sel('heroNormal', [['spell', '주술 사용'], ['attack', '일반 공격']])}</div>
+            <div class="bs-sec">펫의행동</div>
+            <div class="bs-line"><span class="bs-k">첫턴행동</span>${sel('petFirst', [['skill', '배수의 진(스킬)'], ['attack', '일반 공격']])}<span class="bs-k">일반행동</span>${sel('petNormal', [['skill', '스킬 사용'], ['attack', '일반 공격']])}</div>
+            <div class="bs-sec">체력설정</div>
+            <div class="bs-line">${chk('hpSpell', '주술 사용')}${pct('hpSpellPct')}${chk('hpPet', '페트')}${pct('hpPetPct')}</div>
+            <div class="bs-line">${chk('hpItem', '아이템')}${pct('hpItemPct')}</div>
+            <div class="bs-sec">부활설정</div>
+            <div class="bs-line">${chk('reviveSpell', '주술 사용')}${chk('reviveItem', '아이템')}</div>
+            <div class="bs-sec">기력설정</div>
+            <div class="bs-line">${chk('mpItem', '아이템')}${pct('mpItemPct')}${chk('mpRecover', '기력량')}${pct('mpRecoverPct')}</div>`;
+        } else if (tab === 'other') {
+          body = `<div class="bs-sec">기타설정</div>
+            <div class="bs-line">${chk('otherSpell', '주술 사용')}${pct('otherSpellPct')}</div>
+            <div class="bs-line">${chk('otherItem', '아이템 사용')}${pct('otherItemPct')}</div>
+            <div class="bs-line">${chk('otherMpRecover', '기력회복')}${pct('otherMpRecoverPct')}</div>
+            <div class="bs-line">${chk('dropAllMeat', '고기 모두 버리기')}</div>
+            <div class="bs-line">${chk('autoMeat', '고기 자동 사용')}</div>
+            <div class="bs-line">${chk('autoStack', '템 자동 겹치기')}</div>`;
+        } else {
+          body = `<div class="bs-sec">페트설정</div>
+            <div class="bs-line">${chk('petLvOn', '레벨 조건')}${lvnum('petLvMax')}<span class="bs-hint">이하의 적만 포획 대상</span></div>
+            <div class="bs-line">${chk('petCapture', '펫 포획 모드')}</div>
+            <div class="hint-card">ON이면 <b>AI모드 / 제자리 자동사냥</b>에서도 레벨 조건 이하의 적을 때려죽이지 않고 <b>주인공이 올가미를 자동 투척</b>합니다.<br>· 포획 성공 시 <b>★ 1렙 육성</b> 배지(성장 100%) / 레벨 조건 미달은 <b>야생 포획</b>(0.86~0.92)<br>· 올가미가 없거나 가방이 가득 차면 자동으로 일반 공격으로 전환됩니다.</div>
+            <div class="bs-line"><span class="bs-k">현재 올가미</span><b>🪢 ${(P.G.inv.lasso || 0) + (P.G.inv.lasso2 || 0) + (P.G.inv.lasso3 || 0)}개</b><span class="bs-k">파티/우리</span><b>${P.G.party.length}/${D.PARTY_MAX} · ${P.G.box.length}/${D.BOX_MAX}</b></div>`;
+        }
+        sheet.innerHTML = `<div class="sheet-head"><h3>⚔️ 전투설정</h3><button class="sheet-x" data-x>✕</button></div>
+          <div class="v4-main"><div class="v4-content bs-content">
+            <div class="bs-tabs">
+              <button class="bs-tab ${tab === 'base' ? 'on' : ''}" data-bstab="base">기본설정</button>
+              <button class="bs-tab ${tab === 'other' ? 'on' : ''}" data-bstab="other">기타설정</button>
+              <button class="bs-tab ${tab === 'pet' ? 'on' : ''}" data-bstab="pet">페트설정</button>
+            </div>
+            <div class="bs-body">${body}</div>
+          </div></div>`;
+        sheet.querySelector('[data-x]').onclick = () => h.close();
+        $$('[data-bstab]', sheet).forEach(b => b.onclick = () => { tab = b.dataset.bstab; if (P.sfx) P.sfx.click(); draw(); });
+        $$('[data-bs-chk]', sheet).forEach(b => b.onclick = () => { const k = b.dataset.bsChk; bs()[k] = !bs()[k]; Save.autosave(); if (P.sfx) P.sfx.click(); draw(); });
+        $$('[data-bs-sel]', sheet).forEach(s => s.onchange = () => { bs()[s.dataset.bsSel] = s.value; Save.autosave(); if (P.sfx) P.sfx.click(); });
+        $$('[data-bs-inc]', sheet).forEach(b => b.onclick = () => {
+          const k = b.dataset.bsInc, step = +b.dataset.step || 5, max = b.dataset.max != null ? +b.dataset.max : 100;
+          const v = Math.min(max, (bs()[k] | 0) + step); bs()[k] = v; Save.autosave(); if (P.sfx) P.sfx.click(); draw();
+        });
+        $$('[data-bs-dec]', sheet).forEach(b => b.onclick = () => {
+          const k = b.dataset.bsDec, step = +b.dataset.step || 5, min = b.dataset.min != null ? +b.dataset.min : 0;
+          const v = Math.max(min, (bs()[k] | 0) - step); bs()[k] = v; Save.autosave(); if (P.sfx) P.sfx.click(); draw();
+        });
+      };
+      draw();
+    });
+  }
+
+  /* ---------------- 기능 퀵 팝업 (2×5 클래식 반투명 갈색 버튼) ---------------- */
+  function openQuickMenu(force) {
+    const qm = document.getElementById('quick-menu'); if (!qm) return;
+    const show = force != null ? !!force : qm.classList.contains('hidden');
+    qm.classList.toggle('hidden', !show);
+    if (show && P.sfx) P.sfx.click();
+  }
+  function closeQuickMenu() { const qm = document.getElementById('quick-menu'); if (qm) qm.classList.add('hidden'); }
+  function quickAction(id) {
+    closeQuickMenu();
+    const g = P.G; const cur = P.World.cur;
+    if (P.sfx) P.sfx.click();
+    if (id === 'warp') { openWarp(); return; }
+    if (id === 'bsettings') { openBattleSettings(); return; }
+    if (id === 'bstart') {
+      if (P.BT && P.BT.active) { toast('이미 전투 중이에요'); return; }
+      if (!cur || cur.def.safe) { toast('사냥터에서만 전투를 시작할 수 있어요'); return; }
+      closeAllSheets(); P.Battle.startEncounter(cur.id, null, {}); return;
+    }
+    if (id === 'bend') {
+      if (P.BT && P.BT.active) { P.Battle.abortBattle(); toast('⚔ 전투를 종료했어요'); }
+      else toast('지금은 전투 중이 아니에요');
+      return;
+    }
+    if (id === 'village') { closeAllSheets(); P.World.warpTo('village'); return; }
+    if (id === 'rbcalc') { openRebirthCalc(); return; }
+    if (id === 'autohunt') { if (P.BT && P.BT.active) toast('전투 바의 제자리 버튼을 눌러 주세요'); else P.Battle.toggleAutoHunt(); return; }
+    if (id === 'autoquest') { if (P.Quest) P.Quest.toggleAuto(); return; }
+    if (id === 'bots') { openBots(); return; }
+    if (id === 'save') { Save.saveNow(); toast('💾 저장 완료!'); if (P.sfx) P.sfx.coin(); return; }
+  }
+
+  /* ---------------- 환포 계산기 모달 — (A) 게임 환생 (B) 클래식 만포 시뮬레이터 (엑셀 수정본) (C) 추천 스탯 빌드 4종 ---------------- */
+  const CLASSIC_ROUND_LABEL = ['0→1환', '1→2환', '2→3환', '3→4환', '4→5환'];
+  function distributeByWeight(total, w) {
+    const keys = ['hp', 'def', 'atk', 'spd'];
+    const sum = (w.hp || 0) + (w.atk || 0) + (w.def || 0) + (w.spd || 0) || 1;
+    const raw = {}; let used = 0;
+    keys.forEach(k => { raw[k] = total * (w[k] || 0) / sum; used += Math.floor(raw[k]); });
+    const out = {}; keys.forEach(k => { out[k] = Math.floor(raw[k]); });
+    let left = total - used;
+    const order = keys.slice().sort((a, b) => (raw[b] - Math.floor(raw[b])) - (raw[a] - Math.floor(raw[a])));
+    for (let i = 0; left > 0 && i < 2000; i++) { out[order[i % 4]]++; left--; }
+    return out;
+  }
+  /**
+   * 클래식 만포 시뮬레이터 — 만포 (version 1).xlsx 의 G16·반올림 오류 수정본
+   *  K = Math.round(합계/12 + 누적환포퀘/4 + (누적 MIN(lv,140) − 85×회차)/4)   ← 전 회차 일관 ROUND (K28 ROUNDDOWN 버그 수정)
+   *  환생 후 실제 스탯 = (이전 실제 스탯 / 합계 실제) × K + 0.5
+   *  표기 스탯 = Math.floor(실제 스탯) 일관 (G30 ROUND 버그·음수 잔여 방지)
+   *  잔여 이월: 다음 환생 전 실제 = 현재 표기 + (이전 실제 − 이전 표기)
+   *  받는 총 포인트 = SUM(표기) + 환생 보너스(10,20,30,40,50) · G16 = 완력 + 이전 실제 − 이전 표기 (하드코딩 203 수정)
+   */
+  function classicSim(cfg) {
+    const C = D.CLASSIC_CONST;
+    const levels = cfg.levels.slice(); const before = cfg.before || null;
+    const weights = cfg.weights || { hp: 2, atk: 4, def: 0, spd: 4 };
+    const firstQ = Math.max(0, cfg.firstQuestQ == null ? C.quest : cfg.firstQuestQ);
+    let frac = [0, 0, 0, 0]; let prevPts = C.quest;
+    let cumLv = 0, cumQ = 0; const rounds = [];
+    for (let r = 0; r < 5; r++) {
+      const lv = levels[r];
+      let I, d;
+      if (before) {
+        I = (lv - 1) * 3 + prevPts;
+        d = { hp: before[r][0], def: before[r][1], atk: before[r][2], spd: I - before[r][0] - before[r][1] - before[r][2] };
+      } else if (r === 0) {
+        d = { hp: cfg.start.hp, def: cfg.start.def, atk: cfg.start.atk, spd: cfg.start.spd }; I = d.hp + d.def + d.atk + d.spd;
+      } else {
+        I = (lv - 1) * 3 + prevPts; d = distributeByWeight(I, weights);
+      }
+      const q = r === 0 ? firstQ : C.quest;
+      cumLv += Math.min(lv, C.capLv); cumQ += q;
+      const K = Math.round(I / 12 + cumQ / 4 + (cumLv - C.floorLv * (r + 1)) / 4);
+      const actual = { hp: d.hp + frac[0], def: d.def + frac[1], atk: d.atk + frac[2], spd: d.spd + frac[3] };
+      const sumA = actual.hp + actual.def + actual.atk + actual.spd;
+      const afterA = {}, afterD = {};
+      ['hp', 'def', 'atk', 'spd'].forEach(k => { afterA[k] = sumA > 0 ? actual[k] / sumA * K + 0.5 : 0; afterD[k] = Math.floor(afterA[k]); });
+      frac = ['hp', 'def', 'atk', 'spd'].map(k => afterA[k] - afterD[k]);
+      const J = C.bonus[r];
+      const sumD = afterD.hp + afterD.def + afterD.atk + afterD.spd;
+      const pts = sumD + J;
+      rounds.push({ r: r + 1, label: CLASSIC_ROUND_LABEL[r], lv, I, q, cumQ, cumLv, K, disp: d, afterA, afterD, sumD, J, pts,
+        noNeg: d.hp >= 0 && d.def >= 0 && d.atk >= 0 && d.spd >= 0 && afterD.hp >= 0 && afterD.def >= 0 && afterD.atk >= 0 && afterD.spd >= 0 });
+      prevPts = pts;
+    }
+    const last = rounds[4]; const a = last.afterA;
+    const abil = {
+      hp: Math.floor((a.hp * 4 + a.def + a.atk + a.spd) * 100) / 100,
+      atk: Math.floor((a.atk + a.def * 0.1 + a.hp * 0.1 + a.spd * 0.05) * 100) / 100,
+      def: Math.floor((a.def + a.hp * 0.1 + a.atk * 0.1 + a.spd * 0.05) * 100) / 100,
+      spd: Math.floor(a.spd * 100) / 100
+    };
+    return { rounds, final: { disp: last.afterD, sumD: last.sumD, pts: last.pts, actual: a, abil, noNeg: rounds.every(x => x.noNeg) } };
+  }
+  function classicSimCharacter(g, buildId) {
+    const build = buildId ? (D.BUILD_PRESETS || []).find(b => b.id === buildId) : null;
+    const allocSum = (g.alloc.hp || 0) + (g.alloc.atk || 0) + (g.alloc.def || 0) + (g.alloc.spd || 0);
+    const w = build ? build.weights : Save.statWeightsFor(g);
+    const target = allocSum > 0 ? allocSum : (Math.max(1, Math.min(g.lv || 1, D.CLASSIC_CONST.capLv)) - 1) * 3 + 20;
+    const sw = build ? w : (allocSum > 0 ? { hp: g.alloc.hp, atk: g.alloc.atk, def: g.alloc.def, spd: g.alloc.spd } : w);
+    const start = distributeByWeight(target, sw);
+    const levels = [Math.max(1, g.lv || 1), 140, 140, 140, 140];
+    const sim = classicSim({ levels, before: null, start, weights: sw, firstQuestQ: (g.qline && g.qline.bonus) || 0 });
+    return { sim, build, start };
+  }
+  function rbCalcRows(g) {
+    const allocSum = (g.alloc.hp || 0) + (g.alloc.atk || 0) + (g.alloc.def || 0) + (g.alloc.spd || 0);
+    const quest = (g.qline && g.qline.bonus) || 0;
+    return D.RB_STAGES.map(s => {
+      const base = Math.floor(allocSum / s.ratio);
+      return { n: s.n, ratio: s.ratio, pct: Math.round(1000 / s.ratio) / 10, color: s.color, colorName: s.colorName, roman: s.roman,
+        maxLv: D.maxHeroLv(s.n), base, bonus: quest, pts: base + quest, next: (g.rb || 0) + 1 === s.n, done: (g.rb || 0) >= s.n };
+    });
+  }
+  function openRebirthCalc() {
+    openSheet((sheet, h) => {
+      sheet.classList.add('sheet-v4');
+      let tab = 'char', buildId = null, slot = 1;
+      const draw = () => {
+        const g = P.G; const rp = rebirthPoints(g);
+        const rows = rbCalcRows(g);
+        const bonusTxt = rp.bonusList.length ? rp.bonusList.map(b => `${esc(b.title)} +${b.pts}P`).join(' · ') : '완료한 환포 보너스 퀘스트 없음';
+        let sim, simTitle = '', simModeTxt = '';
+        if (tab === 'dual' || tab === 'speed') {
+          const pr = D.CLASSIC_PRESETS[tab];
+          sim = classicSim({ levels: pr.levels, before: pr.before, firstQuestQ: D.CLASSIC_CONST.quest });
+          simTitle = `${pr.name} 프리셋 · 노환~5환`;
+          simModeTxt = `회차별 환포 퀘스트 ${D.CLASSIC_CONST.quest} 가정`;
+        } else {
+          const r = classicSimCharacter(g, buildId);
+          sim = r.sim;
+          const bd = buildId ? D.BUILD_PRESETS.find(b => b.id === buildId) : null;
+          simTitle = bd ? `현재 캐릭터 · 추천 빌드 '${bd.name}' 기준` : '현재 캐릭터 스탯 기준';
+          simModeTxt = `환포 퀘스트 1회차 = 게임 완료분 ${rp.quest}P${rp.quest ? '' : ' (완료 0)'} · 2회차~ ${D.CLASSIC_CONST.quest} 가정`;
+        }
+        const simRows = sim.rounds.map(x => `<div class="sim-row" data-r="${x.r}">
+            <span class="sim-l">${x.label}</span>
+            <span class="sim-lv">Lv.${x.lv}</span>
+            <span class="sim-k"><b>${x.K}</b></span>
+            <span class="sim-disp">체${x.afterD.hp} 건${x.afterD.def} 완${x.afterD.atk} 순${x.afterD.spd}</span>
+            <span class="sim-pts"><b>${x.pts}</b><em>+${x.J}</em></span>
+          </div>`).join('');
+        const fx = sim.final;
+        const builds = D.BUILD_PRESETS.map(b => `<div class="build-card ${buildId === b.id ? 'on' : ''}" data-build="${b.id}">
+            <div class="bc-head"><b>${b.icon} ${b.name}</b><span class="tag">${b.use}</span></div>
+            <div class="bc-ratio">${b.ratio}</div>
+            <div class="bc-desc">${b.desc}</div>
+            <div class="bc-w">10칸 가중치 — 체 ${b.weights.hp} · 완 ${b.weights.atk} · 건 ${b.weights.def} · 순 ${b.weights.spd}</div>
+            <button class="btn btn-primary sm" data-bapply="${b.id}">프리셋에 적용</button>
+          </div>`).join('');
+        sheet.innerHTML = `<div class="sheet-head"><h3>🧮 환포 계산기</h3><button class="sheet-x" data-x>✕</button></div>
+          <div class="sheet-body rbc-sheet">
+            <div class="rbc-tabs">
+              <button class="rbc-tab ${tab === 'char' ? 'on' : ''}" data-rbctab="char">현재 캐릭터</button>
+              <button class="rbc-tab ${tab === 'dual' ? 'on' : ''}" data-rbctab="dual">클래식 듀얼</button>
+              <button class="rbc-tab ${tab === 'speed' ? 'on' : ''}" data-rbctab="speed">클래식 순캐</button>
+            </div>
+
+            <div class="slot-title">🌀 게임 환생 — 다음 환생 초기 스탯 포인트</div>
+            <div class="stat-grid">
+              <div class="stat-box"><small>기본 환포 (누적 스탯 ÷ ${rp.stage.ratio})</small><b id="rbc-base">${rp.base} P</b></div>
+              <div class="stat-box"><small>퀘스트 보너스 환포 (누적)</small><b id="rbc-bonus">${rp.quest} P</b></div>
+              <div class="stat-box rbc-tot"><small>예상 총 초기 스탯 포인트</small><b id="rbc-total">${rp.total} P</b></div>
+              <div class="stat-box"><small>미분배 스탯 (환생 시 소멸)</small><b id="rbc-free">${rp.freeLost} P</b></div>
+            </div>
+            <div class="hint-card">기본 환포 = ⌊투자 스탯 ${rp.allocSum} P ÷ ${rp.stage.ratio}⌋ = <b id="rbc-base2">${rp.base} P</b> · 퀘스트 보너스 = <b>${rp.quest} P</b> (${bonusTxt}) → <b>총 <span id="rbc-total2">${rp.total} P</span></b><br>
+              ⚠️ 미분배 스탯 ${rp.freeLost} P는 환생 시 <b>사라집니다</b> — 환생 전에 다 써 주세요!<br>
+              🔄 환생 완료 시 <b>퀘스트 클리어 기록·환포 보너스 초기화</b> → 다음 환생에서 환포 보너스 퀘스트(🌀 오형제의 시험 +30 · 채석장의 비밀 +15)를 다시 클리어해 누적 가능!</div>
+            <div class="rbc-list">
+              ${rows.map(r => `<div class="rbc-row ${r.next ? 'next' : ''} ${r.done ? 'done' : ''}" data-n="${r.n}">
+                <span class="rbc-roman" style="color:${r.color}">${r.roman}</span>
+                <span class="rbc-n">${r.n}환생</span>
+                <span class="rbc-ratio">환포 1/${r.ratio} · 최대 Lv.${r.maxLv}</span>
+                <span class="rbc-pts">기본 <b class="rbc-base">${r.base}</b> + 보너스 <b class="rbc-bonus">${r.bonus}</b> = <b class="rbc-total">${r.pts} P</b></span>
+              </div>`).join('')}
+            </div>
+
+            <div class="slot-title">📐 클래식 만포 시뮬레이터 — <span id="sim-title">${simTitle}</span></div>
+            <div class="hint-card">${simModeTxt}<br>K = round(합계/12 + 누적환포퀘/4 + (누적 MIN(lv,140) − 85×회차)/4) · 환생 후 실제 스탯 = 이전 실제/합계 × K + 0.5 · 표기 = ⌊실제⌋ (일관) · 잔여 이월 · 받는 포인트 = SUM(표기) + 환생 보너스(10·20·30·40·50)</div>
+            <div class="sim-table" data-noneg="${fx.noNeg ? 1 : 0}">
+              <div class="sim-row head"><span class="sim-l">회차</span><span class="sim-lv">레벨</span><span class="sim-k">계수 K</span><span class="sim-disp">환생 후 표기 (체/건/완/순)</span><span class="sim-pts">받는 포인트</span></div>
+              ${simRows}
+            </div>
+            <div class="sim-final">
+              <div><small>5환 최종 표기 스탯 합계</small><b id="sim-sum">${fx.sumD}</b></div>
+              <div><small>5환 최종 받는 총 포인트</small><b id="sim-pts">${fx.pts}</b></div>
+              <div><small>내구력</small><b>${fx.abil.hp} <em>(${Math.floor(fx.abil.hp)})</em></b></div>
+              <div><small>공격력</small><b>${fx.abil.atk} <em>(${Math.floor(fx.abil.atk)})</em></b></div>
+              <div><small>방어력</small><b>${fx.abil.def} <em>(${Math.floor(fx.abil.def)})</em></b></div>
+              <div><small>순발력</small><b>${fx.abil.spd} <em>(${Math.floor(fx.abil.spd)})</em></b></div>
+            </div>
+            <div class="hint-card">실제 능력치 변환 — 내구력 = 체×4+건+완+순 · 공격력 = 완+건×0.1+체×0.1+순×0.05 · 방어력 = 건+체×0.1+완×0.1+순×0.05 · 순발력 = 순<br>${fx.noNeg ? '✅ 음수 스탯 없음 (G16 = 완력+이전 실제−이전 표기 수정 · 전 회차 일관 반올림 적용)' : '⚠️ 음수 스탯 발생!'}</div>
+
+            <div class="slot-title">💡 추천 스탯 빌드 4종 — <span class="muted" style="font-weight:700;font-size:12px">카드를 누르면 '현재 캐릭터' 시뮬레이터에 반영 · [프리셋에 적용]은 스탯 프리셋 슬롯에 저장</span></div>
+            <div class="bslot-row">저장 슬롯: ${[1, 2, 3, 4].map(n => `<button class="sp-slot ${slot === n ? 'on' : ''}" data-bslot="${n}">${n}</button>`).join('')} <span class="bc-w">현재 활성 프리셋: [${g.activePreset}]${g.autoStat ? ' · ⚡ 자동 분배 ON' : ''}</span></div>
+            <div class="build-grid">${builds}</div>
+            <div class="dlg-acts"><button class="btn btn-ghost" data-x2>닫기</button></div>
+          </div>`;
+        sheet.querySelector('[data-x]').onclick = () => h.close();
+        sheet.querySelector('[data-x2]').onclick = () => h.close();
+        $$('[data-rbctab]', sheet).forEach(b => b.onclick = () => { tab = b.dataset.rbctab; if (P.sfx) P.sfx.click(); draw(); });
+        $$('[data-bslot]', sheet).forEach(b => b.onclick = () => { slot = +b.dataset.bslot; if (P.sfx) P.sfx.click(); draw(); });
+        $$('[data-build]', sheet).forEach(c => c.onclick = (e) => {
+          if (e.target && e.target.closest && e.target.closest('[data-bapply]')) return;
+          buildId = (buildId === c.dataset.build) ? null : c.dataset.build;
+          tab = 'char'; if (P.sfx) P.sfx.click(); draw();
+        });
+        $$('[data-bapply]', sheet).forEach(b => b.onclick = (e) => {
+          e.stopPropagation();
+          const bd = D.BUILD_PRESETS.find(x => x.id === b.dataset.bapply); if (!bd) return;
+          g.statPresets[slot] = Object.assign({}, bd.weights);
+          g.activePreset = slot;
+          Save.saveNow(); if (P.sfx) P.sfx.buff();
+          toast(`✅ '${bd.name}' → 스탯 프리셋 [${slot}]에 저장 & 활성화! (캐릭터 상태 → ⚡ 자동 분배 ON 가능)`, 2600);
+          buildId = bd.id; tab = 'char'; draw();
+        });
+      };
+      draw();
+    });
+  }
+
+  /* ---------------- 퀘스트라인 (뿌야의 여정) + 자동 진행 ---------------- */
+  function openQuestLine() {
+    openSheet((sheet, h) => {
+      sheet.classList.add('sheet-v4');
+      const draw = () => {
+        const g = P.G;
+        const meta = P.Quest.questMeta(g);
+        const cur = meta.cur;
+        const stepsHtml = cur ? cur.q.steps.map((s, i) => `<div class="ql-step ${i < cur.idx ? 'done' : i === cur.idx ? 'cur' : ''}">
+            <span class="ql-dot">${i < cur.idx ? '✔' : i === cur.idx ? '▶' : (i + 1)}</span><span>${esc(s.label)}</span></div>`).join('') : '';
+        const chapters = P.Quest.QUESTS.filter(q => q.id.indexOf('q4') !== 0).map(q => {
+          const done = q.token ? !!meta.tokens[q.token] : !!meta.done[q.id];
+          return `<div class="ql-ch ${cur && cur.q.id === q.id ? 'on' : ''} ${done ? 'done' : ''}"><b>${q.chapter}</b> ${esc(q.title)} <small>Lv.${q.reqLv}+${q.rbMin ? ` · ${q.rbMin}환생+` : ''}</small>${q.rbBonus ? `<span class="tag gold ql-bonus">🌀 환포 보너스 +${q.rbBonus}P</span>` : ''}${q.token ? '<span class="tag">🏅 증표</span>' : ''}</div>`;
+        }).join('');
+        sheet.innerHTML = `<div class="sheet-head"><h3>🎯 퀘스트라인 · 뿌야의 여정</h3><button class="sheet-x" data-x>✕</button></div>
+          <div class="sheet-body">
+            <div class="ql-tokens">
+              ${P.Quest.TOKEN_KEYS.map(k => `<span class="tag ${meta.tokens[k] ? 'green' : ''}">🏅 ${P.Quest.TOKEN_NAMES[k]}</span>`).join('')}
+              <span class="tag ${meta.flags.quarry ? 'green' : ''}">⛏ 채석장</span>
+              <span class="tag gold">🌀 환포 보너스 누적 <b>+${meta.bonus || 0}P</b></span>
+              ${meta.bonusList.map(b => `<span class="tag green">✔ ${esc(b.title)} +${b.pts}P</span>`).join('')}
+            </div>
+            <div class="quest-card">
+              <div class="q-name">${cur ? `${cur.q.id.startsWith('q4') ? '4대 증표' : cur.q.chapter} · ${esc(cur.q.title)}` : '🎉 지금은 진행할 퀘스트가 없어요'}${cur && cur.q.rbBonus ? ` <span class="tag gold ql-bonus">🌀 환포 보너스 +${cur.q.rbBonus}P</span>` : ''}</div>
+              <div class="q-desc">${cur ? esc(cur.q.desc) : (g.rb >= 6 ? '태초의 여정을 모두 마쳤어요!' : (g.lv < 80 ? `Lv.80 이상이 되면 4대 증표 퀘스트가 열려요 (현재 Lv.${g.lv})` : '모든 조건을 확인해 주세요.'))}</div>
+              <div class="ql-steps">${stepsHtml}</div>
+              <div class="dlg-acts">
+                <button class="btn btn-primary btn-xl" data-qauto ${P.Quest.running ? 'disabled' : ''}>▶ 자동 진행 시작</button>
+                <button class="btn btn-primary" data-qone ${P.Quest.running || !cur ? 'disabled' : ''}>한 단계 진행</button>
+                <button class="btn btn-ghost" data-qstop ${P.Quest.running ? '' : 'disabled'}>■ 중지</button>
+              </div>
+              <div class="hint-card">자동 진행: NPC 대화 → 해당 구역 자동 워프 → 자동 전투/포획(★Lv.1) → 완료 보고·보상 수령까지 한 번에!<br>화면 상단 알약에서 언제든 중지할 수 있어요.</div>
+            </div>
+            <div class="slot-title">📖 챕터</div>
+            <div class="ql-chapters">${chapters}</div>
+          </div>`;
+        sheet.querySelector('[data-x]').onclick = () => h.close();
+        const qa = sheet.querySelector('[data-qauto]'); if (qa) qa.onclick = () => { h.close(); if (P.Quest) P.Quest.startAuto(); };
+        const qo = sheet.querySelector('[data-qone]'); if (qo) qo.onclick = async () => { if (P.Quest && !P.Quest.running) { await P.Quest.runOne(true); draw(); } };
+        const qs = sheet.querySelector('[data-qstop]'); if (qs) qs.onclick = () => { if (P.Quest) P.Quest.stop(); draw(); };
+      };
+      draw();
+    });
+  }
+
   /* ---------------- 유인 구슬 사용 ---------------- */
   function useLure() {
     const g = P.G; const cur = P.World.cur;
@@ -1280,7 +2029,9 @@
     toast, openSheet, closeAllSheets, topSheet, confirmSheet, wipe, updateHud, hudTick,
     refreshTitle, renderSlots, openCreate, closeCreate, updateCreateUI, renderAttrUi, renderAttrPreview, startNewGame, enterField,
     fullHeal, openHealer, openShop, openStatus, openGear, openCraft, openKeeper, openPetDetail, openCaptureResult, growthBlockHtml,
-    openRebirth, openQuests, openMail, openBots, openDex, openBigMap, drawBigMap, openWarp, openSettings, useLure,
+    openRebirth, doRebirth, rebirthRequirement, openQuests, openMail, openBots, openDex, openBigMap, drawBigMap, openWarp, openSettings, useLure,
+    openBattleSettings, openQuickMenu, closeQuickMenu, quickAction, openRebirthCalc, rbCalcRows, openQuestLine, toggleRidePet,
+    classicSim, classicSimCharacter, distributeByWeight, rebirthPoints,
     activeDockTab, openFromDock, refreshDock,
     findPet, itemStats: M.itemStats, itemStatHtml, gearCardHtml, recipeAvailable
   };
