@@ -100,6 +100,14 @@
     const auto = !!g.cfg.auto;
     $('#hud-auto').textContent = auto ? 'ON' : 'OFF';
     $('#btn-auto').classList.toggle('on', auto);
+    updateFieldWood(def);
+  }
+  /* v3: 필드 하단 나무 판자 상태바 (동·남 좌표 | 구역명 | AI모드 | ×1 | 제자리) */
+  function updateFieldWood(def) {
+    const W = P.World; if (!W || !W.Player) return;
+    const fp = $('#fw-pos'); if (fp) fp.textContent = `동: ${Math.floor(W.Player.x / W.TILE)}, 남: ${Math.floor(W.Player.y / W.TILE)}`;
+    const fr = $('#fw-region');
+    if (fr && def) { fr.textContent = def.name; fr.classList.toggle('wild', !def.safe); }
   }
   function hudTick(dt) {
     hudAcc += dt; if (hudAcc < 0.25) return; hudAcc = 0;
@@ -109,6 +117,7 @@
     setHudBar('#hud-mp', g.mp / st.maxMp, '');
     $('#hud-stones').textContent = g.stones;
     $('#hud-lure').textContent = (g.lureLeft || 0) > 0 ? g.lureLeft : (g.inv.lure || 0);
+    updateFieldWood(null);
   }
 
   /* ---------------- 타이틀 · 슬롯 ---------------- */
@@ -253,7 +262,7 @@
     $('#title').classList.add('hidden'); $('#create').classList.add('hidden'); $('#hud').classList.remove('hidden');
     const g = P.G;
     P.World.enterMap(g.map || 'village', { x: g.x, y: g.y }, { silent: false });
-    updateHud(); P.World.drawMiniMap(); P.Battle.syncAutoUi(); P.Battle.syncSpeedUi();
+    updateHud(); P.World.drawMiniMap(); P.Battle.syncAutoUi(); P.Battle.syncSpeedUi(); P.Battle.syncHuntUi(); P.Battle.syncAutoAtkUi();
     if (!isContinue) toast(`${g.name}의 모험이 시작됐어요! 바닥을 터치하거나 WASD로 걸어 보세요`);
   }
 
@@ -1151,7 +1160,7 @@
           if (P.sfx) P.sfx.capOk();
           closeAllSheets(); toast(`불러오기 완료! ${res.save.name} Lv.${res.save.lv}`);
           P.World.enterMap(res.save.map || 'village', { x: res.save.x, y: res.save.y }, { silent: false });
-          updateHud(); P.World.drawMiniMap(); P.Battle.syncAutoUi(); P.Battle.syncSpeedUi();
+          updateHud(); P.World.drawMiniMap(); P.Battle.syncAutoUi(); P.Battle.syncSpeedUi(); P.Battle.syncHuntUi();
         };
         sheet.querySelector('[data-title]').onclick = () => {
           Save.saveNow(); closeAllSheets();

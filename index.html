@@ -46,6 +46,16 @@
     </div>
     <div class="banner" id="banner"></div>
     <div class="joy hidden" id="joy"><div class="joy-base"></div><div class="joy-knob" id="joy-knob"></div></div>
+    <!-- v3: 맨 아래 얇은 나무 판자 상태바 -->
+    <div class="wood-bar field-wood" id="field-wood">
+      <span class="wb-pos" id="fw-pos">동: 0, 남: 0</span>
+      <span class="wb-sep">|</span>
+      <span class="wb-region" id="fw-region">초원 거점 마을</span>
+      <span class="wb-sep">|</span>
+      <button class="wb-btn" id="fw-ai">AI모드 <b>OFF</b></button>
+      <button class="wb-btn" id="fw-speed">×1</button>
+      <button class="wb-btn wb-hunt" id="fw-autohunt">제자리 <b>OFF</b></button>
+    </div>
   </div>
 
   <!-- ===== TITLE ===== -->
@@ -94,22 +104,28 @@
   <!-- ===== BATTLE ===== -->
   <div id="battle" class="hidden">
     <div class="bt-stage" id="bt-stage">
-      <div class="bt-top">
-        <div class="turn-queue" id="turn-queue"></div>
-        <div class="bt-round" id="battle-round">라운드 1</div>
-        <button class="bt-chip" id="bt-auto">AUTO</button>
-        <button class="bt-chip" id="bt-speed">×1</button>
-      </div>
       <div id="enemy-row"></div>
       <div id="ally-row"></div>
       <div class="bt-badges" id="bt-badges"></div>
       <div class="bt-log" id="battle-log"></div>
       <div class="bt-flash" id="bt-flash"></div>
+      <!-- v3: 클래식 사각 커맨드 창 (턴이 왔을 때만 표시) -->
+      <div class="bt-cmd hidden" id="bt-cmd">
+        <div class="bp-head" id="bp-head"></div>
+        <div class="bt-panel" id="battle-panel"></div>
+      </div>
       <div class="bt-result" id="battle-result"></div>
     </div>
-    <div class="bt-bottom">
-      <div class="bp-head" id="bp-head"></div>
-      <div id="battle-panel"></div>
+    <!-- v3: 맨 아래 얇은 나무 판자 상태바 -->
+    <div class="wood-bar bt-wood" id="bt-wood">
+      <span class="wb-pos" id="bt-pos">동: 0, 남: 0</span>
+      <span class="wb-sep">|</span>
+      <button class="wb-btn" id="bt-ai">AI모드 <b>OFF</b></button>
+      <button class="wb-btn" id="bt-speed">×1</button>
+      <button class="wb-btn wb-hunt" id="bt-autohunt">제자리 <b>OFF</b></button>
+      <button class="wb-btn" id="bt-auto">자동공격 <b>OFF</b></button>
+      <span class="wb-sep hide-sm">|</span>
+      <span class="wb-msg" id="bt-msg">라운드 1</span>
     </div>
   </div>
 

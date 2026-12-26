@@ -1094,6 +1094,20 @@
     const cv = document.createElement('canvas'); cv.width = CH * CHRES; cv.height = CH * CHRES;
     const x = cv.getContext('2d');
     for (let j = 0; j < CH; j++) for (let i = 0; i < CH; i++) drawTile(x, i * CHRES, j * CHRES, CHRES, cx * CH + i, cy * CH + j, s);
+    // v3: 잔디·모래·흙길에 은은한 도트(pixel speckle) 질감 — 전투 바닥과 같은 도트 감성
+    for (let j = 0; j < CH; j++) for (let i = 0; i < CH; i++) {
+      const tx = cx * CH + i, ty = cy * CH + j, t = tileAt(s, tx, ty);
+      if (!(t === T.GRASS || t === T.MEADOW || t === T.FOREST || t === T.SAND || t === T.PATH)) continue;
+      const px = i * CHRES, py = j * CHRES, cnt = (t === T.SAND || t === T.PATH) ? 26 : 34;
+      for (let k = 0; k < cnt; k++) {
+        const fx = hash2(tx * 31 + k, ty * 17 + 3, 71), fy = hash2(tx * 13 + 7, ty * 29 + k, 72), ch = hash2(k, tx + ty * 3, 73);
+        const dx = Math.floor(fx * 32) * 3, dy = Math.floor(fy * 32) * 3;
+        if (t === T.SAND) x.fillStyle = ch < .5 ? 'rgba(255,250,230,.55)' : 'rgba(178,138,86,.34)';
+        else if (t === T.PATH) x.fillStyle = ch < .5 ? 'rgba(255,238,196,.44)' : 'rgba(120,86,48,.30)';
+        else x.fillStyle = ch < .45 ? 'rgba(228,246,172,.44)' : ch < .8 ? 'rgba(82,130,60,.32)' : 'rgba(140,190,88,.38)';
+        x.fillRect(px + dx, py + dy, 3, 3);
+      }
+    }
     // 용암 발광 2차 패스
     for (let j = 0; j < CH; j++) for (let i = 0; i < CH; i++) {
       const tx = cx * CH + i, ty = cy * CH + j;
@@ -1397,12 +1411,20 @@
       CX.fillStyle = 'rgba(127,230,198,.4)'; CX.beginPath(); CX.arc(bx, by - 80, 8 + 2 * Math.sin(now * 0.006), 0, 7); CX.fill();
     }
   }
+  /* v3: 순검정 대각선 실루엣 그림자 (좌하단으로 눕는 날카로운 검은 그림자) */
+  function groundShadow(x, y, rx, ry) {
+    CX.save(); CX.translate(x, y - 1);
+    CX.transform(1, -0.55, 0, 0.42, 0, 0);
+    CX.fillStyle = 'rgba(0,0,0,.64)';
+    CX.beginPath(); CX.ellipse(-rx * 0.72, 0, rx, ry, 0, 0, Math.PI * 2); CX.fill();
+    CX.restore();
+  }
   function drawNpc(n, now) {
     const img = tintedHero(n.gender, n.tint);
     if (!img) return;
     const h = 60, w = h * ((img.naturalWidth || 283) / (img.naturalHeight || 512));
     const bob = Math.sin(now * 0.0024 + n.x * 0.05) * 1.6;
-    CX.fillStyle = 'rgba(70,50,28,.24)'; ell(CX, n.x, n.y - 1, 19, 6.5); CX.fill();
+    groundShadow(n.x, n.y, 21, 10);
     CX.strokeStyle = n.color; CX.globalAlpha = .45; CX.lineWidth = 2; ell(CX, n.x, n.y - 1, 24, 9); CX.stroke(); CX.globalAlpha = 1;
     CX.save(); CX.translate(n.x, n.y - bob);
     CX.drawImage(img, -w / 2, -h + 1, w, h);
@@ -1412,7 +1434,7 @@
   }
   function drawBotEntity(b, now) {
     const bob = Math.sin(now * 0.004 + b.x * 0.01) * 2;
-    CX.fillStyle = 'rgba(70,50,28,.24)'; ell(CX, b.x, b.y - 1, 20, 7); CX.fill();
+    groundShadow(b.x, b.y, 22, 10);
     CX.strokeStyle = b.def.color; CX.globalAlpha = .55; CX.lineWidth = 2.4; ell(CX, b.x, b.y - 1, 26, 9); CX.stroke(); CX.globalAlpha = 1;
     CX.fillStyle = '#f6ecd3'; rr(CX, b.x - 20, b.y - 50 - bob, 40, 44, 12); CX.fill();
     CX.strokeStyle = '#5a3f28'; CX.lineWidth = 2.4; CX.stroke();
@@ -1428,7 +1450,7 @@
     const h = w.boss ? 108 : (isLong ? 56 : 46);
     const wd = h * ((img.naturalWidth || 400) / (img.naturalHeight || 480));
     const hop = w.moving ? Math.abs(Math.sin(now * 0.011)) * 3 : Math.sin(now * 0.003 + (w.bob || w.x)) * 1.5 + 1.5;
-    CX.fillStyle = 'rgba(70,50,28,.24)'; ell(CX, w.x, w.y - 1, wd * .34, wd * .12); CX.fill();
+    groundShadow(w.x, w.y, wd * .42, wd * .16);
     CX.save(); CX.translate(w.x, w.y - hop);
     if (w.face < 0) CX.scale(-1, 1);
     CX.drawImage(img, -wd / 2, -h + 2, wd, h);
@@ -1445,7 +1467,7 @@
     opts = opts || {};
     const h = opts.h || 64, w = h * ((img.naturalWidth || 317) / (img.naturalHeight || 512));
     const hop = opts.hop || 0;
-    CX.fillStyle = 'rgba(70,50,28,.26)'; ell(CX, x, y - 1, 20, 7); CX.fill();
+    groundShadow(x, y, 22, 10);
     CX.save(); CX.translate(x, y - hop);
     if (P.G && P.G.rb > 0) {
       const t = now / 1000;
@@ -1461,7 +1483,7 @@
   function drawPetAt(x, y, spId, face, h, hop, now) {
     const img = spImg(spId); if (!img) return;
     const wd = h * ((img.naturalWidth || 400) / (img.naturalHeight || 480));
-    CX.fillStyle = 'rgba(70,50,28,.24)'; ell(CX, x, y - 1, wd * .34, wd * .12); CX.fill();
+    groundShadow(x, y, wd * .42, wd * .16);
     CX.save(); CX.translate(x, y - hop);
     if (face < 0) CX.scale(-1, 1);
     CX.drawImage(img, -wd / 2, -h + 2, wd, h);
@@ -1621,6 +1643,8 @@
     Player.portalLock = 1.8; Player.moving = false; Player.keys.clear();
     cam.x = px; cam.y = py - 16;
     if (g) { g.x = Math.round(px); g.y = Math.round(py); }
+    // 안전지대(마을)에 들어오면 제자리 자동사냥은 자동 OFF
+    if (s.def.safe && P.app && P.app.autoHunt && P.Battle) P.Battle.setAutoHunt(false);
     if (!opts.silent) {
       showBanner(`${s.def.icon || ''} ${s.def.name}` + (s.def.safe ? ' · 안전지대' : ` · Lv.${s.def.lv[0]}~${s.def.lv[1]}`));
       if (P.UI) { P.UI.updateHud(); drawMiniMap(); }

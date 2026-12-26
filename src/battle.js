@@ -11,7 +11,7 @@
   const BT = {
     active: false, allies: [], enemies: [], order: [], round: 1, busy: true, phase: '', panel: 'main',
     cur: null, cmdQueue: [], cmdIdx: 0, cmds: {}, sel: 0, mapId: null, boss: false, wildRef: null,
-    killed: [], captured: [], speed: 1, auto: false, chain: false, result: null,
+    killed: [], captured: [], speed: 1, auto: false, autoAtk: false, chain: false, hunt: false, result: null,
     wards: { earth: 0, water: 0, fire: 0, wind: 0 }, invert: 0, itemPick: null
   };
   let WIPE_BUSY = false;
@@ -19,29 +19,42 @@
 
   const bsleep = ms => U.wait(Math.max(10, ms / BT.speed));
 
-  /* ---------------- 사선 대진 (우하단 아군 vs 좌상단 적) ---------------- */
-  function formation(side, n, W, H) {
+  /* v3 클래식 2000년대 전투: 아군 뒷모습 스프라이트 · 전투 바닥 매핑 */
+  const BACK_PET = { earth: 'assets/back_pet_earth.png', water: 'assets/back_pet_water.png', fire: 'assets/back_pet_fire.png', wind: 'assets/back_pet_wind.png' };
+  const BACK_BOT = { bot_complete: 'assets/back_hero_m.png', bot_speed: 'assets/back_hero_f.png', bot_heal: 'assets/back_hero_f.png', bot_tank: 'assets/back_hero_m.png' };
+  const FLOOR_BG = { village: 'assets/bg_battle_field.png', meadow: 'assets/bg_battle_field.png', cave1: 'assets/bg_battle_cave.png', cave2: 'assets/bg_battle_cave.png', crystal: 'assets/bg_battle_cave.png', raid: 'assets/bg_battle_lava.png' };
+
+  /* ---------------- 사선 대진 (좌상단 적 앞모습 vs 우하단 아군 2열 뒷모습) ---------------- */
+  function formation(side, units, W, H) {
+    const n = units.length;
+    const mobile = W < 620;
     const out = [];
-    if (W / H > 1.3) {
-      const dx = W * 0.105, dy = H * 0.10;
-      for (let i = 0; i < n; i++) {
-        if (side === 'enemy') out.push({ x: W * 0.06 + i * dx, y: H * 0.34 + (i % 2) * dy });
-        else out.push({ x: W * 0.94 - i * dx, y: H * 0.68 + (i % 2) * dy });
+    if (side === 'enemy') {
+      if (mobile) {
+        for (let k = 0; k < n; k++) {
+          const file = k % 2, row = (k - file) / 2;
+          out.push({ x: W * (file ? 0.17 : 0.36), y: H * (0.24 + row * 0.115 + (file ? 0.06 : 0)) });
+        }
+      } else {
+        for (let k = 0; k < n; k++) out.push({ x: W * (0.30 - k * 0.062), y: H * (0.45 - k * 0.064) });
       }
       return out;
     }
-    if (n === 1) return [side === 'enemy' ? { x: W * 0.26, y: H * 0.40 } : { x: W * 0.78, y: H * 0.66 }];
-    const crowded = n >= 4;
-    const yStep = crowded ? H * 0.145 : H * 0.17;
-    const front = Math.ceil(n / 2), back = n - front;
-    if (side === 'enemy') {
-      for (let k = 0; k < back; k++) out.push({ x: W * 0.17, y: H * 0.17 + k * yStep });
-      for (let k = 0; k < front; k++) out.push({ x: W * 0.37, y: H * 0.25 + k * yStep });
-    } else {
-      for (let k = 0; k < front; k++) out.push({ x: W * 0.79, y: H * 0.60 + k * yStep });
-      for (let k = 0; k < back; k++) out.push({ x: W * 0.59, y: H * 0.52 + k * yStep });
-    }
-    return out;
+    // 아군: 앞열 = 펫(뒷모습), 뒷열 = 주인공·사냥봇(뒷모습)
+    const front = [], back = [];
+    units.forEach((u, i) => { (u.kind === 'pet' ? front : back).push(i); });
+    while (front.length > 4) back.push(front.pop());
+    while (back.length > 4) front.push(back.pop());
+    const placeFront = s => mobile
+      ? { x: W * (0.46 + s * 0.08), y: H * (0.55 + s * 0.06) }
+      : { x: W * (0.48 + s * 0.075), y: H * (0.62 + s * 0.07) };
+    const placeBack = s => mobile
+      ? { x: W * (0.64 + s * 0.07), y: H * (0.37 + s * 0.075) }
+      : { x: W * (0.665 + s * 0.082), y: H * (0.45 + s * 0.07) };
+    const res = new Array(n);
+    front.forEach((i, s) => { res[i] = Object.assign(placeFront(s), { row: 'front' }); });
+    back.forEach((i, s) => { res[i] = Object.assign(placeBack(s), { row: 'back' }); });
+    return res;
   }
 
   /* ---------------- 적 편성 ---------------- */
@@ -93,7 +106,7 @@
     const eq = g.equip || {};
     const heroUnit = {
       uid: 'hero', side: 'ally', kind: 'hero', isHero: true, name: g.name,
-      img: g.gender === 'f' ? 'assets/hero_f.png' : 'assets/hero_m.png', emoji: null, tint: null,
+      img: g.gender === 'f' ? 'assets/back_hero_f.png' : 'assets/back_hero_m.png', emoji: null, tint: null,
       attr: g.attr.slice(), el: M.domEl(g.attr), lv: g.lv,
       maxHp: hs.maxHp, hp: clamp(g.hp, 0, hs.maxHp), maxMp: hs.maxMp, mp: clamp(g.mp, 0, hs.maxMp),
       atk: Math.round(hs.atk * (1 + ri.pct)), def: Math.round(hs.def * (1 + ri.pct)), spd: Math.round(hs.spd * (1 + ri.pct)),
@@ -112,7 +125,7 @@
         const sp = D.SPECIES[pet.sp]; const st = M.petStats(pet);
         let hp = clamp(pet.hp, 0, st.maxHp); if (hp <= 0) hp = Math.max(1, Math.round(st.maxHp * 0.3));
         BT.allies.push({
-          uid: pet.id, side: 'ally', kind: 'pet', name: sp.name, img: sp.img, emoji: null, tint: sp.tint || null,
+          uid: pet.id, side: 'ally', kind: 'pet', name: sp.name, img: BACK_PET[sp.el] || sp.img, emoji: null, tint: sp.tint || null,
           attr: M.vecFromEl(sp.el), el: sp.el, lv: pet.lv, maxHp: st.maxHp, hp, maxMp: st.maxMp, mp: clamp(pet.mp, 0, st.maxMp),
           atk: st.atk, def: st.def, spd: st.spd, buff: 0, guard: false, pet, spId: pet.sp, skill: sp.skill,
           loyalty: pet.loyalty, stage: M.evoStage(pet.lv), el$: null
@@ -121,7 +134,7 @@
         const bd = D.BOT_MAP[l.id]; if (!bd) continue;
         const st = M.botStats(bd.id, g.lv);
         BT.allies.push({
-          uid: 'bot:' + bd.id, side: 'ally', kind: 'bot', name: bd.name, img: null, emoji: bd.emoji, tint: null,
+          uid: 'bot:' + bd.id, side: 'ally', kind: 'bot', name: bd.name, img: BACK_BOT[bd.id] || 'assets/back_hero_m.png', emoji: null, tint: null, botEmoji: bd.emoji,
           attr: M.vecFromEl(bd.skill.el || 'wind'), el: bd.skill.el || 'wind', lv: g.lv, maxHp: st.maxHp, hp: st.maxHp, maxMp: st.maxMp, mp: st.maxMp,
           atk: st.atk, def: st.def, spd: st.spd, buff: 0, guard: false, skill: bd.skill, botId: bd.id, color: bd.color, el$: null
         });
@@ -145,7 +158,8 @@
     });
 
     BT.mapId = cfg.mapId; BT.boss = !!cfg.boss; BT.wildRef = cfg.wild || null;
-    BT.chain = !!cfg.chain && g.lureLeft > 0;
+    BT.hunt = !!P.app.autoHunt;
+    BT.chain = (!!cfg.chain || BT.hunt) && g.lureLeft > 0;
     if (BT.chain) { g.lureLeft = Math.max(0, g.lureLeft - 1); }
     BT.round = 1; BT.sel = 0; BT.cmds = {}; BT.cmdIdx = 0; BT.cmdQueue = []; BT.cur = null;
     BT.killed = []; BT.captured = []; BT.wards = { earth: 0, water: 0, fire: 0, wind: 0 }; BT.invert = 0;
@@ -156,13 +170,12 @@
     P.app.screen = 'battle';
     document.getElementById('hud').classList.add('hidden');
     const stage = document.getElementById('bt-stage');
-    const def = D.MAPS[cfg.mapId];
-    const bg = BT.boss ? 'assets/bg_battle.png' : def.bgBattle;
+    const bg = FLOOR_BG[cfg.mapId] || 'assets/bg_battle_field.png';
     stage.style.backgroundImage = `url(${bg})`;
     document.getElementById('battle').classList.remove('hidden');
     hideResultOverlay();
     buildBattleDom();
-    syncSpeedUi(); syncAutoUi();
+    syncSpeedUi(); syncAutoUi(); syncAutoAtkUi(); syncHuntUi(); syncPos();
     const names = [...new Set(BT.enemies.map(e => e.name))].join(', ');
     setLog(`야생 ${names}이(가) 나타났다!`);
     updateQueue(); renderPanel();
@@ -176,23 +189,29 @@
     const stageEl = document.getElementById('bt-stage');
     const SW = stageEl.clientWidth || P.World.view.w, SH = stageEl.clientHeight || Math.round(P.World.view.h * 0.72);
     stageEl.classList.toggle('crowded', SW < 760 && Math.max(BT.allies.length, BT.enemies.length) >= 4);
-    const apos = formation('ally', BT.allies.length, SW, SH);
-    const epos = formation('enemy', BT.enemies.length, SW, SH);
+    const apos = formation('ally', BT.allies, SW, SH);
+    const epos = formation('enemy', BT.enemies, SW, SH);
     BT.allies.forEach((u, i) => {
       const pp = apos[i] || { x: SW * 0.8, y: SH * 0.7 };
       const el = document.createElement('div');
-      el.className = `unit ally ${u.kind}`;
+      el.className = `unit ally ${u.kind} row-${pp.row || 'back'}`;
       el.dataset.uid = u.uid;
       el.style.left = pp.x + 'px'; el.style.top = pp.y + 'px';
+      const sh = u.emoji
+        ? `<div class="u-sh"><i class="u-shblob"></i></div>`
+        : `<div class="u-sh"><img src="${u.img}" alt=""></div>`;
+      const stageCls = u.stage === 'rb' ? 'rb' : u.stage === 'ancient' ? 'anc' : u.stage === 'adult' ? 'adu' : '';
       const art = u.emoji
         ? `<div class="u-emoji">${u.emoji}</div>`
-        : `<img class="u-img ${u.stage === 'rb' ? 'rb' : u.stage === 'ancient' ? 'anc' : u.stage === 'adult' ? 'adu' : ''} ${u.tint ? 'tinted' : ''}" src="${u.img}" alt="" ${u.tint ? `style="--tint:${u.tint}"` : ''}>`;
+        : `<img class="u-img ${stageCls} ${u.tint ? 'tinted' : ''}" src="${u.img}" alt="" ${u.tint ? `style="--tint:${u.tint}"` : ''}>`;
       el.innerHTML = `<div class="u-body">
-        <div class="u-sh"></div>
+        ${sh}
         ${art}
-        <div class="u-name">${U.esc(u.name)} <em>Lv.${u.lv}</em></div>
-        <div class="u-hp"><i style="width:100%"></i></div>
-        ${u.kind === 'pet' && u.loyalty <= 15 ? `<div class="u-loy">💔 충성 ${u.loyalty}</div>` : ''}
+        <div class="u-head">
+          <div class="u-hp"><i style="width:100%"></i></div>
+          <div class="u-name">${U.esc(u.name)} <em>Lv.${u.lv}</em></div>
+          ${u.kind === 'pet' && u.loyalty <= 15 ? `<div class="u-loy">💔 충성 ${u.loyalty}</div>` : ''}
+        </div>
       </div>`;
       u.el$ = el; arow.appendChild(el);
     });
@@ -203,14 +222,15 @@
       el.dataset.eidx = String(i);
       el.style.left = pp.x + 'px'; el.style.top = pp.y + 'px';
       el.innerHTML = `<div class="u-body">
-        <div class="u-sh"></div>
-        ${e.boss ? '<span class="u-crown">👑</span>' : ''}
-        <span class="u-el el-chip sm ${e.el}">${D.ELS[e.el].name}</span>
+        <div class="u-sh"><img src="${e.img}" alt=""></div>
+        <span class="u-tag"></span>
         <img class="u-img ${e.tint ? 'tinted' : ''}" src="${e.img}" alt="" ${e.tint ? `style="--tint:${e.tint}"` : ''}>
-        <div class="u-name">${U.esc(e.name)} <em>Lv.${e.lv}</em></div>
-        <div class="u-hp"><i style="width:100%"></i></div>
-        <div class="u-cap">포획 ${Math.round(M.captureChance(e, 1) * 100)}%</div>
-        <div class="u-tag"></div>
+        <div class="u-head">
+          ${e.boss ? '<span class="u-crown">👑</span>' : ''}
+          <div class="u-hp"><i style="width:100%"></i></div>
+          <div class="u-name"><span class="u-el el-chip sm ${e.el}">${D.ELS[e.el].name}</span>${U.esc(e.name)} <em>Lv.${e.lv}</em></div>
+          <div class="u-cap">포획 ${Math.round(M.captureChance(e, 1) * 100)}%</div>
+        </div>
       </div>`;
       e.el$ = el;
       el.addEventListener('click', () => { if (BT.phase === 'input' && !BT.busy && e.hp > 0) { setTarget(i); if (P.sfx) P.sfx.click(); renderPanel(); } else if (BT.phase === 'input' && e.hp > 0) { setTarget(i); } });
@@ -255,16 +275,8 @@
       .sort((a, b) => (b.spd - a.spd) || (a.side === b.side ? 0 : a.side === 'ally' ? -1 : 1));
   }
   function updateQueue() {
-    const q = document.getElementById('turn-queue'); if (!q) return;
-    q.innerHTML = '';
-    const list = computeOrder().slice(0, 8);
-    list.forEach(u => {
-      const d = document.createElement('div');
-      d.className = 'tq ' + u.side + (BT.cur === u ? ' now' : '');
-      d.innerHTML = u.img ? `<img src="${u.img}" alt="">` : `<span>${u.emoji}</span>`;
-      q.appendChild(d);
-    });
-    const rr = document.getElementById('battle-round'); if (rr) rr.textContent = `라운드 ${BT.round}`;
+    const rr = document.getElementById('bt-msg');
+    if (rr) rr.textContent = `라운드 ${BT.round}` + (P.app.autoHunt ? ' · 제자리' : BT.auto ? ' · AI모드' : BT.autoAtk ? ' · 자동공격' : '');
   }
 
   /* ---------------- 라운드 / 명령 수집 ---------------- */
@@ -292,6 +304,13 @@
         if (!BT.active || BT.phase !== 'input' || BT.cur !== u || BT.auto !== true) return;
         commitCmd(autoCommand(u));
       }, 130 / BT.speed);
+    } else if (BT.autoAtk) {
+      clearTimeout(autoTimer);
+      autoTimer = setTimeout(() => {
+        if (!BT.active || BT.phase !== 'input' || BT.cur !== u || BT.autoAtk !== true) return;
+        const t = focusEnemy();
+        commitCmd(t ? { type: 'attack', target: t.uid } : { type: 'guard' });
+      }, 130 / BT.speed);
     }
   }
   function commitCmd(cmd) {
@@ -302,7 +321,7 @@
     BT.cmdIdx++;
     BT.busy = true; BT.phase = 'wait'; BT.panel = 'main';
     renderPanel();
-    if (BT.auto) { clearTimeout(autoTimer); autoTimer = setTimeout(nextCommand, 55 / BT.speed); }
+    if (BT.auto || BT.autoAtk) { clearTimeout(autoTimer); autoTimer = setTimeout(nextCommand, 55 / BT.speed); }
     else nextCommand();
   }
 
@@ -384,13 +403,17 @@
     const head = document.getElementById('bp-head'), box = document.getElementById('battle-panel');
     if (!head || !box) return;
     const u = BT.cur;
-    if (!BT.active || BT.phase !== 'input' || BT.busy) {
-      let who = '전투 준비...';
-      if (BT.phase === 'resolve' && u) who = `${u.name}의 행동!`;
+    const cmdEl = document.getElementById('bt-cmd');
+    const showCmd = !!(BT.active && BT.phase === 'input' && !BT.busy && u && !BT.auto && !BT.autoAtk);
+    if (cmdEl) cmdEl.classList.toggle('hidden', !showCmd);
+    if (!showCmd) {
+      const msg = document.getElementById('bt-msg');
+      let who = '';
+      if (BT.active && BT.phase === 'input' && u) who = `${u.name}의 차례 · ${BT.auto ? 'AI모드' : '자동공격'}`;
+      else if (BT.phase === 'resolve' && u) who = `${u.name}의 행동!`;
       else if (BT.phase === 'wait' && u) who = `${u.name} 명령 완료`;
       else if (BT.phase === 'end') who = '전투 종료';
-      head.innerHTML = `<span class="bp-who">${U.esc(who)}</span>`;
-      box.innerHTML = `<div class="acts"><button class="act" disabled>⏳</button><button class="act" disabled>⏳</button><button class="act" disabled>⏳</button></div>`;
+      if (msg) msg.textContent = `라운드 ${BT.round}` + (who ? ' · ' + who : '');
       return;
     }
     if (!u) return;
@@ -444,12 +467,12 @@
       const sp = u.spell; const canSpell = !!sp && u.mp >= sp.mp;
       const lassos = lassoCount();
       const items = (P.G.inv.meat || 0) + (P.G.inv.mpfruit || 0);
-      head.innerHTML = `<span class="bp-who">${U.esc(u.name)}의 차례 <em style="font-style:normal;font-size:11px;color:#7d6446">${pos}</em></span><span class="bp-hint">적을 톡 눌러 대상 변경 · MP ${u.mp}/${u.maxMp}</span>`;
-      box.innerHTML = `<div class="acts wrap">
-        <button class="act main" data-a="attack">⚔<span>공격</span><small>${D.ELS[u.el].name} 속성 · 1.0배</small></button>
-        <button class="act spell" data-a="spell" ${canSpell ? '' : 'disabled'}>✨<span>정령 주술</span><small>${sp ? sp.name + ' · MP ' + sp.mp : '부적 없음'}</small></button>
-        <button class="act cap" data-a="capture" ${lassos > 0 ? '' : 'disabled'}>🪢<span>포획</span><small>올가미 ${lassos}개</small></button>
-        <button class="act guard" data-a="guard">🛡<span>방어</span><small>피해 -50% · MP 회복</small></button>
+      head.innerHTML = `<span class="bp-who">${U.esc(u.name)}의 차례 <em style="font-style:normal;font-size:11px;color:#7d6446">${pos}</em></span><span class="bp-hint">대상 탭 변경 · MP ${u.mp}/${u.maxMp}</span>`;
+      box.innerHTML = `<div class="acts">
+        <button class="act main" data-a="attack">⚔<span>공격</span><small>${D.ELS[u.el].name} · 1.0배</small></button>
+        <button class="act spell" data-a="spell" ${canSpell ? '' : 'disabled'}>✨<span>주술</span><small>${sp ? 'MP ' + sp.mp : '부적 없음'}</small></button>
+        <button class="act cap" data-a="capture" ${lassos > 0 ? '' : 'disabled'}>🪢<span>포획</span><small>올가미 ${lassos}</small></button>
+        <button class="act guard" data-a="guard">🛡<span>방어</span><small>피해 -50%</small></button>
         <button class="act item" data-a="item" ${items > 0 ? '' : 'disabled'}>🎒<span>아이템</span><small>고기 ${P.G.inv.meat || 0} · 열매 ${P.G.inv.mpfruit || 0}</small></button>
         <button class="act run" data-a="flee">🏃<span>도주</span><small>${BT.boss ? '보스 30%' : '60%'}</small></button>
       </div>`;
@@ -459,10 +482,10 @@
       const skSub = sk.kind === 'heal' ? '전체 회복' : sk.kind === 'guard' ? '방어 태세' : sk.aoe ? '전체 공격' : '강력 공격';
       const loy = u.kind === 'pet' ? `<span class="tag ${u.loyalty <= 15 ? 'red' : u.loyalty <= 65 ? '' : 'green'}" style="margin-left:4px">충성 ${u.loyalty}</span>` : '';
       head.innerHTML = `<span class="bp-who">${U.esc(u.name)}의 차례 <span class="el-chip sm ${u.el}">${D.ELS[u.el].name}</span>${loy}<em style="font-style:normal;font-size:11px;color:#7d6446">${pos}</em></span><span class="bp-hint">MP ${u.mp}/${u.maxMp}</span>`;
-      box.innerHTML = `<div class="acts">
-        <button class="act main" data-a="attack">⚔<span>일반 공격</span><small>1.0배 · MP +2</small></button>
+      box.innerHTML = `<div class="acts wrap">
+        <button class="act main" data-a="attack">⚔<span>공격</span><small>1.0배 · MP +2</small></button>
         <button class="act skill" data-a="skill" ${canSkill ? '' : 'disabled'}>✨<span>${U.esc(sk.name)}</span><small>MP ${sk.mp} · ${skSub}</small></button>
-        <button class="act guard" data-a="guard">🛡<span>방어</span><small>피해 -50% · MP 회복</small></button>
+        <button class="act guard" data-a="guard">🛡<span>방어</span><small>피해 -50%</small></button>
       </div>`;
     }
     bindActs(box);
@@ -603,7 +626,8 @@
       setLog(`${u.name}의 ${sk.name}! 모든 적을 공격한다!`);
       await dash(u, null);
       if (P.sfx) P.sfx.adv();
-      for (const t of aliveEnemies()) {
+      const aoeTargets = u.side === 'ally' ? aliveEnemies() : aliveAllies();
+      for (const t of aoeTargets) {
         if (t.hp <= 0) continue;
         const r = M.calcDamage(u, t, sk.power, { elVec, invert: BT.invert > 0, wards: u.side === 'ally' ? activeWards() : null, hitEl });
         if (t.armorEl && t.armorEl === hitEl) r.mul = Math.round(r.mul * 0.8 * 100) / 100;
@@ -879,10 +903,15 @@
     info.ups.forEach(u => rows.push(`<div class="br-up">⬆ ${U.esc(u.who)} Lv.${u.lv} 달성!${u.pts ? ` (자유 스탯 +${u.pts}P)` : ''}</div>`));
     info.evos.forEach(e => rows.push(`<div class="br-up evo">✦ ${U.esc(e.who)}이(가) ${M.evoName(e.stage)}(으)로 진화했다! ✦</div>`));
     info.notes.forEach(n => rows.push(`<div class="br-up warn">${n}</div>`));
-    const chain = BT.chain && P.G.lureLeft > 0;
+    const hunt = !!P.app.autoHunt && P.World.cur && !P.World.cur.def.safe;
+    const lureLeft = P.G.lureLeft || 0;
+    const chain = (BT.chain && lureLeft > 0) || hunt;
+    const subExtra = hunt
+      ? `<br><b style="color:#9a4e2a">🔁 제자리 자동사냥</b>${lureLeft > 0 ? ` · 유인 구슬 ${lureLeft}회` : ''} — 다음 전투 준비 중...`
+      : chain ? `<br><b style="color:#9a4e2a">유인 구슬 연속 전투</b> · 남은 ${lureLeft}회` : '';
     el.innerHTML = `<div class="br-card">
-      <div class="br-title">${chain ? '🔮 연속 전투!' : '승리! 🎉'}</div>
-      <div class="br-sub">${U.esc(sub)}${chain ? `<br><b style="color:#9a4e2a">유인 구슬 연속 전투</b> · 남은 ${P.G.lureLeft}회` : ''}</div>
+      <div class="br-title">${hunt ? '승리! 🔁' : chain ? '🔮 연속 전투!' : '승리! 🎉'}</div>
+      <div class="br-sub">${U.esc(sub)}${subExtra}</div>
       <div class="br-rows">${rows.join('')}</div>
       <div class="br-btns">
         ${chain ? `<button class="btn btn-primary btn-xl" id="br-continue">🔮 다음 전투 (자동 진행 중...)</button>`
@@ -893,13 +922,14 @@
     el.classList.add('show');
     document.getElementById('br-continue').onclick = () => { if (P.sfx) P.sfx.click(); hideResultOverlay(); leaveBattle(); };
     document.getElementById('br-village').onclick = () => { if (P.sfx) P.sfx.click(); hideResultOverlay(); leaveBattle(true); };
-    if (chain) {
+    if (hunt) {
+      // 제자리 자동사냥: 전투가 끝나면 짧은 대기(배속 반영) 후 제자리에서 바로 다음 전투
       clearTimeout(autoTimer);
       autoTimer = setTimeout(() => {
-        if (!BT.active || BT.phase !== 'end') return;
+        if (BT.phase !== 'end') return;
         const el2 = document.getElementById('battle-result'); if (!el2 || !el2.classList.contains('show')) return;
+        if (!(P.app.autoHunt && P.World.cur && !P.World.cur.def.safe)) return;
         hideResultOverlay();
-        // 연속 전투: 제자리에서 다음 야생 무리
         const enemies = rollEnemies(BT.mapId, null);
         startBattle({ enemies, mapId: BT.mapId, boss: false, wild: null, chain: true });
       }, 1100 / BT.speed);
@@ -931,8 +961,13 @@
       if (P.G) { P.G.x = Math.round(Pl.x); P.G.y = Math.round(Pl.y); }
     }
     Pl.portalLock = 1.5;
+    if (toVillage && P.app.autoHunt) setAutoHunt(false);
     if (P.UI) { P.UI.updateHud(); W.drawMiniMap(); W.showBanner?.(W.cur ? `${W.cur.def.icon || ''} ${W.cur.def.name}` + (W.cur.def.safe ? ' · 안전지대' : ` · Lv.${W.cur.def.lv[0]}~${W.cur.def.lv[1]}`) : ''); }
     if (P.Save) P.Save.saveNow();
+    // 제자리 자동사냥 중 도주/계속하기 → 잠시 후 제자리에서 다음 전투
+    if (P.app.autoHunt && !toVillage && W.cur && !W.cur.def.safe && P.app.screen === 'field') {
+      setTimeout(() => { if (P.app.autoHunt && P.app.screen === 'field' && !BT.active) startEncounter(W.cur.id, null, { chain: (P.G.lureLeft || 0) > 0 }); }, 550);
+    }
   }
   function endBattle(result) {
     if (BT.phase === 'end') return;
@@ -997,6 +1032,7 @@
       const hs = M.heroStats(g); g.hp = hs.maxHp; g.mp = hs.maxMp;
       g.party.forEach(d => { const st = M.petStats(d); d.hp = st.maxHp; d.mp = st.maxMp; });
       g.lureLeft = 0; BT.chain = false;
+      if (P.app.autoHunt) setAutoHunt(false);
     } else {
       BT.allies.forEach(a => {
         if (a.isHero) { g.hp = a.hp; g.mp = a.mp; }
@@ -1030,15 +1066,29 @@
     else { hideResultOverlay(); leaveBattle(); if (P.UI) P.UI.toast('무사히 도망쳤어요!'); }
   }
 
-  /* ---------------- 배속 · AUTO UI ---------------- */
+  /* ---------------- 하단 나무 판자 상태바 · 배속 · AI모드 · 자동공격 · 제자리 자동사냥 ---------------- */
+  function setWbToggle(id, on) {
+    const b = document.getElementById(id); if (!b) return;
+    b.classList.toggle('on', !!on);
+    const t = b.querySelector('b'); if (t) t.textContent = on ? 'ON' : 'OFF';
+  }
   function syncSpeedUi() {
     const b = document.getElementById('bt-speed'); if (b) b.textContent = '×' + BT.speed;
+    const f = document.getElementById('fw-speed'); if (f) f.textContent = '×' + BT.speed;
     const bt = document.getElementById('battle'); if (bt) bt.style.setProperty('--bspd', String(BT.speed));
   }
   function syncAutoUi() {
-    const b = document.getElementById('bt-auto'); if (b) b.classList.toggle('on', !!BT.auto);
+    setWbToggle('bt-ai', !!BT.auto);
+    setWbToggle('fw-ai', !!BT.auto);
     const h = document.getElementById('hud-auto'); if (h) h.textContent = BT.auto ? 'ON' : 'OFF';
     const pill = document.getElementById('btn-auto'); if (pill) pill.classList.toggle('on', !!BT.auto);
+  }
+  function syncAutoAtkUi() { setWbToggle('bt-auto', !!BT.autoAtk); }
+  function syncHuntUi() { const on = !!P.app.autoHunt; setWbToggle('bt-autohunt', on); setWbToggle('fw-autohunt', on); }
+  function syncPos() {
+    const b = document.getElementById('bt-pos'); if (!b) return;
+    const Pl = P.World.Player, TILE = P.World.TILE || 48;
+    b.textContent = `동: ${Math.floor(Pl.x / TILE)}, 남: ${Math.floor(Pl.y / TILE)}`;
   }
   function cycleSpeed() {
     BT.speed = BT.speed >= 3 ? 1 : BT.speed + 1;
@@ -1047,22 +1097,61 @@
   }
   function toggleAuto(force) {
     BT.auto = force == null ? !BT.auto : !!force;
-    P.G.cfg.auto = BT.auto; syncAutoUi();
+    P.G.cfg.auto = BT.auto; syncAutoUi(); renderPanel();
     if (P.sfx) P.sfx.click();
-    if (P.BT && BT.active && BT.phase === 'input' && !BT.busy && BT.auto) {
+    if (BT.active && BT.phase === 'input' && !BT.busy && BT.auto) {
       const u = BT.cur;
       commitCmd(autoCommand(u));
     }
     if (P.Save) P.Save.autosave();
   }
+  function toggleAutoAtk(force) {
+    BT.autoAtk = force == null ? !BT.autoAtk : !!force;
+    syncAutoAtkUi(); renderPanel();
+    if (P.sfx) P.sfx.click();
+    if (BT.active && BT.phase === 'input' && !BT.busy && BT.autoAtk && !BT.auto) {
+      const t = focusEnemy();
+      commitCmd(t ? { type: 'attack', target: t.uid } : { type: 'guard' });
+    }
+  }
+  function setAutoHunt(on) {
+    P.app.autoHunt = !!on;
+    if (P.app.autoHunt && !BT.auto) { BT.auto = true; if (P.G) P.G.cfg.auto = true; syncAutoUi(); }
+    syncHuntUi(); updateQueue();
+    if (P.Save) P.Save.autosave();
+  }
+  function toggleAutoHunt(force) {
+    const on = force == null ? !P.app.autoHunt : !!force;
+    const cur = P.World.cur;
+    if (on) {
+      const inBattle = BT.active;
+      if (!cur || (!inBattle && cur.def.safe)) { if (P.UI) P.UI.toast('사냥터에서 켤 수 있어요'); return; }
+      const Pl = P.World.Player; Pl.path.length = 0; Pl.pending = null;
+      setAutoHunt(true);
+      if (P.sfx) P.sfx.click();
+      if (P.UI) P.UI.toast('🔁 제자리 자동사냥 ON — 이 자리에서 계속 사냥해요');
+      if (!inBattle && P.app.screen === 'field') startEncounter(cur.id, null, { chain: (P.G.lureLeft || 0) > 0 });
+    } else {
+      setAutoHunt(false);
+      if (P.sfx) P.sfx.click();
+      if (P.UI) P.UI.toast('제자리 자동사냥 OFF');
+    }
+    renderPanel();
+  }
   function bindTopButtons() {
     const sb = document.getElementById('bt-speed'); if (sb) sb.onclick = cycleSpeed;
-    const ab = document.getElementById('bt-auto'); if (ab) ab.onclick = () => toggleAuto();
+    const fs = document.getElementById('fw-speed'); if (fs) fs.onclick = cycleSpeed;
+    const ab = document.getElementById('bt-ai'); if (ab) ab.onclick = () => toggleAuto();
+    const fb = document.getElementById('fw-ai'); if (fb) fb.onclick = () => toggleAuto();
+    const ak = document.getElementById('bt-auto'); if (ak) ak.onclick = () => toggleAutoAtk();
+    const hb = document.getElementById('bt-autohunt'); if (hb) hb.onclick = () => toggleAutoHunt();
+    const hf = document.getElementById('fw-autohunt'); if (hf) hf.onclick = () => toggleAutoHunt();
   }
 
   P.Battle = {
     BT, startEncounter, startBattle, rollEnemies, autoCommand, enemyCmd, computeOrder,
-    cycleSpeed, syncSpeedUi, syncAutoUi, toggleAuto, bindTopButtons,
+    cycleSpeed, syncSpeedUi, syncAutoUi, syncAutoAtkUi, syncHuntUi, syncPos, toggleAuto, toggleAutoAtk,
+    toggleAutoHunt, setAutoHunt, bindTopButtons,
     leaveBattle, focusEnemy, currentEnemyTarget, setTarget, renderPanel, autoCommand,
     get active() { return BT.active; }
   };
