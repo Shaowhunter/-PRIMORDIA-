@@ -13,7 +13,10 @@
     cur: null, cmdQueue: [], cmdIdx: 0, cmds: {}, sel: 0, mapId: null, boss: false, wildRef: null,
     killed: [], captured: [], speed: 1, auto: false, autoAtk: false, chain: false, hunt: false, result: null,
     wards: { earth: 0, water: 0, fire: 0, wind: 0 }, invert: 0, itemPick: null,
-    /* v4.0 */ motionLog: [], lastMotion: null, lastFx: null, questSp: null, quest: false
+    /* v4.0 */ motionLog: [], lastMotion: null, lastFx: null, questSp: null, quest: false,
+    /* v4.1 레이드 · 명중/빗나감 · 스킬 발동 기록 */
+    raid: null, missLog: [], bowLog: [], lastBow: null, skillLog: [], lastSkill: null,
+    discarded: [], autoFleeLog: [], lastAutoFlee: null, heroSync: null
   };
   let WIPE_BUSY = false;
   let autoTimer = null;
@@ -110,6 +113,16 @@
     try { BT.active = false; BT.phase = 'end'; BT.busy = true; clearTimeout(autoTimer); leaveBattle(false); } catch (e) {}
   }
 
+  /** v4.1: 보스 레이드 전투 시작 (일일 무료 1회 → 이후 구운 고기 3개) */
+  function startRaidBattle(bossId) {
+    if (BT.active) return false;
+    const g = P.G; if (!g || !P.Raid) return false;
+    const c = P.Raid.beginChallenge(g, bossId);
+    if (!c.ok) { if (P.UI) P.UI.toast(c.reason || '지금은 도전할 수 없어요'); if (P.sfx) P.sfx.deny(); return false; }
+    if (P.UI) P.UI.closeAllSheets();
+    startBattle({ enemies: [{ sp: c.sp, lv: c.stage, boss: true, raid: true }], mapId: 'raid', boss: true, wild: null, chain: false, raid: { bossId, stage: c.stage } });
+    return true;
+  }
   async function startEncounter(mapId, wildRef, opts) {
     opts = opts || {};
     if (BT.active || WIPE_BUSY) return;
@@ -125,12 +138,58 @@
     } finally { WIPE_BUSY = false; }
   }
 
+  /* =====================================================================
+     v4.1 펫잡러 자동화 — 1레벨 없으면 자동 도망 · 목표 등급 미만 자동 방생
+     ===================================================================== */
+  function noLv1AutoFlee(cfg, g) {
+    try {
+      const bs = (g.cfg && g.cfg.bs) || {};
+      if (!bs.petCapture || !bs.petCapFlee) return false;      /* 펫 포획 모드 ON + 1레벨 없으면 자동 도망 ON */
+      if (cfg.boss || cfg.raid || cfg.quest || cfg.wild) return false;  /* 보스전·레이드·퀘스트 전투·인카운트 대상 야생 제외 */
+      if (!cfg.mapId || !D.MAPS[cfg.mapId] || D.MAPS[cfg.mapId].safe) return false;
+      const enemies = cfg.enemies || [];
+      if (!enemies.length) return false;
+      return !enemies.some(e => !e.boss && (e.lv | 0) === 1);
+    } catch (e) { return false; }
+  }
+  /** v4.1: 전투 중(또는 전투 직전) 주인공 유닛에 스탯/환생 오라 투자를 실시간 반영 (HP 증가분 유지) */
+  function refreshHeroInBattle() {
+    if (!BT.active) return null;
+    const g = P.G; if (!g) return null;
+    const hero = BT.allies.find(a => a.isHero); if (!hero) return null;
+    const hs = M.heroStats(g);
+    const maxBefore = hero.maxHp, hpBefore = hero.hp;
+    const inc = Math.max(0, hs.maxHp - maxBefore);
+    hero.maxHp = hs.maxHp; hero.atk = hs.atk; hero.def = hs.def; hero.spd = hs.spd; hero.maxMp = hs.maxMp;
+    hero.hp = clamp(Math.min(hs.maxHp, hpBefore + inc), 1, hs.maxHp);
+    if (hero.mp != null && hero.maxMp != null) hero.mp = clamp(hero.mp, 0, hero.maxMp);
+    g.hp = hero.hp; g.mp = hero.mp;
+    refreshUnit(hero);
+    BT.heroSync = { t: Date.now(), atk: hero.atk, def: hero.def, spd: hero.spd, maxHp: hero.maxHp, hp: hero.hp, mp: hero.mp, maxMp: hero.maxMp, alloc: Object.assign({}, g.alloc), statPts: g.statPts };
+    return BT.heroSync;
+  }
   /* ---------------- 전투 시작 ---------------- */
   function startBattle(cfg) {
     const g = P.G;
+    /* v4.1: 펫 포획 모드 + 1레벨 없으면 자동 도망 — 전투를 열지 않고 즉시 이탈 (제자리 사냥과 결합 시 1렙 탐색 루프) */
+    if (noLv1AutoFlee(cfg, g)) {
+      const rec = { t: Date.now(), mapId: cfg.mapId, enemies: (cfg.enemies || []).map(e => e.sp + ':' + e.lv), autoHunt: !!P.app.autoHunt };
+      BT.autoFleeLog.push(rec); if (BT.autoFleeLog.length > 80) BT.autoFleeLog.shift();
+      BT.lastAutoFlee = rec;
+      setLog('🏃 Lv.1 펫이 없어 자동으로 도망쳤다!');
+      if (P.UI && P.UI.toast) P.UI.toast('🏃 Lv.1 펫이 없어 자동 도망! (Lv.1 탐색 계속)', 1300);
+      if (P.app.autoHunt && P.app.screen === 'field' && !BT.active) {
+        clearTimeout(autoTimer);
+        autoTimer = setTimeout(() => {
+          if (P.app.autoHunt && P.app.screen === 'field' && !BT.active) startEncounter(cfg.mapId, null, { chain: (P.G.lureLeft || 0) > 0 });
+        }, Math.max(80, 280 / clamp(g.cfg.speed || 1, 1, 3)));
+      }
+      return;
+    }
     const hs = M.heroStats(g);
     const eq = g.equip || {};
     const mb = M.mountBonus(g);
+    const accEva = M.equipAccEva(g);
     let mountInfo = null;
     if (mb.pet) {
       const spM = D.SPECIES[mb.pet.sp]; const pstM = M.petStats(mb.pet);
@@ -144,6 +203,9 @@
       /* v4.0: 탑승 보너스는 heroStats()에 이미 합산됨 (HP/ATK/DEF/SPD) */
       atk: hs.atk, def: hs.def, spd: hs.spd,
       buff: 0, guard: false, weaponEl: (eq.weapon && eq.weapon.el) || null, armorEl: (eq.armor && eq.armor.el) || null,
+      /* v4.1: 무기 타입별 정체성(활 전체사격·도끼 고화력·창 관통·곤봉 고명중) + 장신구 명중/회피 보정 */
+      weaponKind: (eq.weapon && eq.weapon.kind) || null, weaponAcc: (eq.weapon && eq.weapon.acc) || 0,
+      accBonus: accEva.acc, evaBonus: accEva.eva,
       spell: (eq.charm && eq.charm.spell && D.SPELLS[eq.charm.spell]) || null,
       stage: g.rb > 0 ? 'rb' : null, ridePct: mb.pct, mount: mountInfo, mounted: !!mountInfo, el$: null
     };
@@ -162,6 +224,7 @@
           uid: pet.id, side: 'ally', kind: 'pet', name: sp.name, img: BACK_PET[sp.el] || sp.img, emoji: null, tint: sp.tint || null,
           attr: M.spAttr(pet.sp), el: sp.el, lv: pet.lv, maxHp: st.maxHp, hp, maxMp: st.maxMp, mp: clamp(pet.mp, 0, st.maxMp),
           atk: st.atk, def: st.def, spd: st.spd, buff: 0, guard: false, pet, spId: pet.sp, skill: sp.skill,
+          extraSkills: M.normExtraSkills(pet.extraSkills),
           loyalty: pet.loyalty, stage: M.evoStage(pet.lv), el$: null
         });
       } else if (l.t === 'bot') {
@@ -177,13 +240,13 @@
 
     BT.enemies = cfg.enemies.slice(0, 5).map((e, i) => {
       const sp = D.SPECIES[e.sp];
-      const st = M.enemyStats(e.sp, e.lv);
+      const st = e.raid ? M.raidBossStats(e.sp, e.lv) : M.enemyStats(e.sp, e.lv);
       const gr = M.rollGrowth(e.sp, e.boss ? 0.05 : 0, e.boss ? 'A' : null);
       return {
         uid: 'e' + i, idx: i, side: 'enemy', kind: 'enemy', name: sp.name, img: sp.img, emoji: null, tint: sp.tint || null,
         attr: M.spAttr(e.sp), el: sp.el, lv: e.lv, maxHp: st.maxHp, hp: st.maxHp, maxMp: st.maxMp, mp: st.maxMp,
         atk: st.atk, def: st.def, spd: st.spd, buff: 0, guard: false, skill: sp.skill, spId: e.sp,
-        roll: gr.roll, grade: gr.grade, boss: !!e.boss, captured: false, questCapture: !!e.questCapture, el$: null
+        roll: gr.roll, grade: gr.grade, boss: !!e.boss, raid: !!e.raid, captured: false, questCapture: !!e.questCapture, el$: null
       };
     });
     BT.enemies.forEach(e => {
@@ -199,6 +262,9 @@
     BT.round = 1; BT.sel = 0; BT.cmds = {}; BT.cmdIdx = 0; BT.cmdQueue = []; BT.cur = null;
     BT.killed = []; BT.captured = []; BT.wards = { earth: 0, water: 0, fire: 0, wind: 0 }; BT.invert = 0;
     BT.itemPick = null; BT.result = null; BT.motionLog = []; BT.lastMotion = null; BT.lastFx = null;
+    BT.missLog = []; BT.bowLog = []; BT.lastBow = null; BT.skillLog = []; BT.lastSkill = null;
+    BT.discarded = []; BT.heroSync = null;
+    BT.raid = cfg.raid ? { bossId: cfg.raid.bossId, stage: cfg.raid.stage, damage: 0 } : null;
     BT.phase = 'intro'; BT.panel = 'main'; BT.busy = true; BT.active = true;
     BT.speed = cfg.quest ? 3 : clamp(g.cfg.speed || 1, 1, 3);
     BT.auto = cfg.quest ? true : !!g.cfg.auto;
@@ -212,7 +278,7 @@
     buildBattleDom();
     syncSpeedUi(); syncAutoUi(); syncAutoAtkUi(); syncHuntUi(); syncPos();
     const names = [...new Set(BT.enemies.map(e => e.name))].join(', ');
-    setLog(`야생 ${names}이(가) 나타났다!`);
+    setLog(BT.raid ? `⚔ 레이드 — 거대 기계 보스 ${names} Lv.${BT.raid.stage}이(가) 모습을 드러냈다!` : `야생 ${names}이(가) 나타났다!`);
     updateQueue(); renderPanel();
     clearTimeout(autoTimer);
     setTimeout(() => { if (BT.active) beginRound(); }, 700 / BT.speed);
@@ -432,16 +498,37 @@
     const lowAlly = aliveAllies().reduce((a, b) => (b.hp / b.maxHp < a.hp / a.maxHp ? b : a), aliveAllies()[0]);
     /* 체력설정: 펫 아이템 사용 */
     if (bs.hpItem && u.hp / u.maxHp <= (bs.hpItemPct || 50) / 100 && (g.inv.meat || 0) > 0) return { type: 'item', item: 'meat', target: u.uid };
-    if (sk) {
-      if (sk.kind === 'heal') {
-        const thr = bs.hpPet ? (bs.hpPetPct || 60) / 100 : 0.68;
-        if (lowAlly && lowAlly.hp / lowAlly.maxHp < thr && u.mp >= sk.mp) return { type: 'skill', target: null };
-      } else if (sk.kind === 'guard') {
-        if (u.hp / u.maxHp < 0.45 && u.mp >= sk.mp) return { type: 'skill', target: null };
-      } else if (u.mp >= sk.mp) {
-        const pref = BT.round === 1 ? bs.petFirst : bs.petNormal;
+    /* v4.1: 공용 습득 스킬 6종 + 전투설정 펫의행동('ex:스킬명') 연동 */
+    const allSk = [];
+    if (sk) allSk.push({ s: sk, id: undefined });
+    (u.extraSkills || []).forEach(n => { if (D.COMMON_SKILLS[n]) allSk.push({ s: D.COMMON_SKILLS[n], id: n }); });
+    const healCand = allSk.find(x => x.s.kind === 'heal' || x.s.kind === 'self_heal');
+    if (healCand) {
+      const hs = healCand.s; const thr = bs.hpPet ? (bs.hpPetPct || 60) / 100 : 0.68;
+      if (hs.kind === 'heal' && lowAlly && lowAlly.hp / lowAlly.maxHp < thr && u.mp >= hs.mp) return { type: 'skill', target: null, skillId: healCand.id };
+      if (hs.kind === 'self_heal' && u.hp / u.maxHp < thr && u.mp >= hs.mp) return { type: 'skill', target: null, skillId: healCand.id };
+    }
+    const pref = BT.round === 1 ? bs.petFirst : bs.petNormal;
+    let pick = null;
+    if (pref && typeof pref === 'string' && pref.indexOf('ex:') === 0) {
+      const nm = pref.slice(3);
+      if ((u.extraSkills || []).indexOf(nm) >= 0 && D.COMMON_SKILLS[nm]) pick = { s: D.COMMON_SKILLS[nm], id: nm };
+    }
+    if (!pick && pref !== 'attack' && sk) pick = { s: sk, id: undefined };
+    if (pick) {
+      const ps = pick.s;
+      if (ps.kind === 'guard') {
+        if (u.hp / u.maxHp < 0.45 && u.mp >= ps.mp) return { type: 'skill', target: null, skillId: pick.id };
+      } else if (ps.kind === 'ally_guard') {
+        const hurt = aliveAllies().some(a => a.hp / a.maxHp < 0.78);
+        if (!u.guardAlly && (hurt || BT.round === 1) && u.mp >= ps.mp) return { type: 'skill', target: null, skillId: pick.id };
+      } else if (ps.kind === 'damage' || ps.kind === 'multi') {
         const t = ct ? tgt : focusEnemy();
-        if (pref !== 'attack' && t) return { type: 'skill', target: t.uid };
+        if (t && u.mp >= ps.mp) {
+          /* 배수의 진: 체력이 35% 미만이면 방어 저하를 감수하지 않고 일반 공격 */
+          if (ps.selfDefMul != null && u.hp / u.maxHp < 0.35) return { type: 'attack', target: t.uid };
+          return { type: 'skill', target: t.uid, skillId: pick.id };
+        }
       }
     }
     const t = ct ? tgt : focusEnemy();
@@ -482,6 +569,13 @@
       const t = (sk.kind === 'heal' || sk.kind === 'guard') ? null : (currentEnemyTarget() || {}).uid;
       if (sk.kind === 'damage' && !t) return;
       commitCmd({ type: 'skill', target: t }); return;
+    }
+    /* v4.1: 공용 습득 스킬 발동 */
+    if (a.indexOf('ex:') === 0) {
+      const nm = a.slice(3); const cs = D.COMMON_SKILLS[nm]; if (!cs) return;
+      const t = (cs.kind === 'ally_guard' || cs.kind === 'self_heal') ? null : (currentEnemyTarget() || {}).uid;
+      if ((cs.kind === 'damage' || cs.kind === 'multi') && !t) return;
+      commitCmd({ type: 'skill', skillId: nm, target: t }); return;
     }
     if (a === 'spell') { BT.panel = 'spell'; renderPanel(); return; }
     if (a === 'capture') { BT.panel = 'capture'; renderPanel(); return; }
@@ -571,13 +665,16 @@
       </div>`;
     } else {
       const sk = u.skill;
+      const extras = (u.extraSkills || []).map(n => D.COMMON_SKILLS[n]).filter(Boolean);
       const canSkill = u.mp >= sk.mp;
       const skSub = sk.kind === 'heal' ? '전체 회복' : sk.kind === 'guard' ? '방어 태세' : sk.aoe ? '전체 공격' : '강력 공격';
+      const exSub = cs => cs.kind === 'self_heal' ? '자신 HP 30% 회복' : cs.kind === 'ally_guard' ? '단일 피해 40% 대신' : cs.kind === 'multi' ? `${cs.hits || 3}연타 ×0.48배` : cs.pierce ? '방어 무시 1.35배' : cs.critBonus ? '치명 +35% · 명중 -10%' : '1.85배 · 방어 -35%';
       const loy = u.kind === 'pet' ? `<span class="tag ${u.loyalty <= 15 ? 'red' : u.loyalty <= 65 ? '' : 'green'}" style="margin-left:4px">충성 ${u.loyalty}</span>` : '';
       head.innerHTML = `<span class="bp-who">${U.esc(u.name)}의 차례 <span class="el-chip sm ${u.el}">${D.ELS[u.el].name}</span>${loy}<em style="font-style:normal;font-size:11px;color:#7d6446">${pos}</em></span><span class="bp-hint">MP ${u.mp}/${u.maxMp}</span>`;
       box.innerHTML = `<div class="acts wrap">
         <button class="act main" data-a="attack">⚔<span>공격</span><small>1.0배 · MP +2</small></button>
         <button class="act skill" data-a="skill" ${canSkill ? '' : 'disabled'}>✨<span>${U.esc(sk.name)}</span><small>MP ${sk.mp} · ${skSub}</small></button>
+        ${extras.map(cs => `<button class="act skill ex" data-a="ex:${U.esc(cs.name)}" ${u.mp >= cs.mp ? '' : 'disabled'}>${cs.icon}<span>${U.esc(cs.name)}</span><small>MP ${cs.mp} · ${exSub(cs)}</small></button>`).join('')}
         <button class="act guard" data-a="guard">🛡<span>방어</span><small>피해 -50%</small></button>
       </div>`;
     }
@@ -738,6 +835,23 @@
       }
     }
   }
+  /* ---------------- v4.1 명중/빗나감(MISS) + 무기 타입 헬퍼 ---------------- */
+  function weaponTraitOf(u) { return (u && u.isHero && u.weaponKind && D.WEAPON_TRAITS[u.weaponKind]) || null; }
+  function weaponAccOf(u) { const t = weaponTraitOf(u); return t ? (t.acc || 0) : 0; }
+  function hitRoll(u, target, opts) {
+    opts = opts || {};
+    const p = M.hitChance(u, target, { weaponAcc: weaponAccOf(u), accMod: opts.accMod || 0 });
+    return { p, hit: Math.random() < p };
+  }
+  function fxKindFor(hitEl) { return ['fire', 'water', 'wind', 'earth'].includes(hitEl) && Math.random() < 0.85 ? hitEl : 'slash'; }
+  function applyMiss(target, opts) {
+    opts = opts || {};
+    if (P.sfx) P.sfx.deny();
+    floatNum(target, 'MISS', 'miss', opts.tag || '빗나감!', { fx: opts.fx });
+    BT.missLog.push({ t: Date.now(), attacker: opts.attacker || '', target: target.name, chance: opts.p != null ? Math.round(opts.p * 100) : null, skill: opts.skill || null });
+    BT.lastMiss = BT.missLog[BT.missLog.length - 1];
+    setLog(`${opts.attacker ? opts.attacker + '의 공격' : '공격'}이 빗나갔다! — ${target.name} MISS`);
+  }
   function applyHit(target, r, opts) {
     opts = opts || {};
     /* v4.0: 탑승 중 주인공 피격 시 25%를 탑승 펫이 분산 (탑승 펫 HP 소모 · 0이면 낙마) */
@@ -753,7 +867,23 @@
         m.pet.loyalty = Math.max(0, (m.pet.loyalty || 0) - 10);
       }
     }
+    /* v4.1: 충성 수호 — 아군 단일 피해의 40%를 대신 맞고 피해 25% 감소 */
+    if (opts.single !== false && target.side === 'ally' && !target.guardAlly && r.dmg > 0) {
+      const gd = BT.allies.find(a => a.hp > 0 && a.guardAlly && a !== target);
+      if (gd) {
+        const share = Math.round(r.dmg * 0.40);
+        const taken = Math.max(1, Math.round(share * 0.75));
+        r.dmg = Math.max(0, r.dmg - share);
+        gd.hp = Math.max(0, gd.hp - taken);
+        floatNum(gd, '-' + taken, 'weak', '🛡 충성 수호 · 대신 받음');
+        sparks(gd, '#9fd3ff', 5); refreshUnit(gd);
+        if (gd.hp <= 0) onUnitDown(gd);
+      }
+    }
+    const hpBefore = target.hp;
     target.hp = Math.max(0, target.hp - r.dmg);
+    /* v4.1: 레이드 보스 누적 데미지 기록 */
+    if (BT.raid && target.side === 'enemy') BT.raid.damage += Math.max(0, hpBefore - target.hp);
     if (target.el$) {
       target.el$.classList.remove('hitfl'); void target.el$.offsetWidth; target.el$.classList.add('hitfl');
       setTimeout(() => { if (target.el$) target.el$.classList.remove('hitfl'); }, Math.max(70, 120 / BT.speed));
@@ -772,8 +902,9 @@
     else if (r.relation > 0) { cls = 'adv'; tag = `상성 유리 ×${r.mul}`; if (P.sfx) P.sfx.adv(); }
     else if (r.relation < 0) { cls = 'weak'; tag = `상성 불리 ×${r.mul}`; if (P.sfx) P.sfx.weak(); }
     else { if (P.sfx) P.sfx.hit(); }
-    const tagAll = (opts.dagul ? `🔥 다굴 ×${opts.dagul} · ` : '') + tag;
-    floatNum(target, '-' + r.dmg, cls, tagAll, { fx: opts.fx, big: r.crit || r.relation > 0 });
+    const tagAll = (opts.dagul ? `🔥 다굴 ×${opts.dagul} · ` : '') + (opts.pierce ? '🔱 관통 · ' : '') + tag;
+    if (r.dmg > 0) floatNum(target, '-' + r.dmg, cls, tagAll, { fx: opts.fx, big: r.crit || r.relation > 0 });
+    else floatNum(target, '보호', 'mp', '충성 수호 막아냄', { fx: opts.fx });
     sparks(target, light, r.crit ? 12 : 7);
     refreshUnit(target);
     if (target.hp <= 0) onUnitDown(target);
@@ -788,26 +919,75 @@
     if (!target || target.hp <= 0) return;
     const elVec = attackElVec(u);
     const hitEl = D.EL_ORDER[elVec.indexOf(Math.max(elVec[0], elVec[1], elVec[2], elVec[3]))];
+    /* v4.1: 무기 타입 보정 — 도끼 ×1.08 / 곤봉 ×0.98 / 창·활 ×1.0 */
+    const trait = weaponTraitOf(u);
+    const atkPower = power * (trait ? (trait.atkMul || 1) : 1);
     setLog(`${u.name}의 ${isDagul ? '합동 공격' : '공격'}! → ${target.name}`);
     const mvInfo = dashVec(u, target);
     const go = async (mv) => {
       if (target.hp <= 0) return;
-      const r = M.calcDamage(u, target, power, {
+      const hr = hitRoll(u, target, {});
+      if (!hr.hit) { applyMiss(target, { attacker: u.name, p: hr.p, fx: (Math.random() * 72 - 36) }); return; }
+      const r = M.calcDamage(u, target, atkPower, {
         elVec, invert: BT.invert > 0, wards: activeWards(), hitEl
       });
       if (target.armorEl && target.armorEl === hitEl) r.mul = Math.round(r.mul * 0.8 * 100) / 100;
       const d = Math.hypot(mv.dx, mv.dy) || 1;
       const knock = { dx: Math.round(mv.dx / d * (r.crit ? 18 : 11)), dy: Math.round(mv.dy / d * (r.crit ? 13 : 8)) };
-      /* 속성별 이펙트: 화=화염 폭발 · 수=물보라 · 풍=회오리 · 지=암석 파편 · 기본=참격 */
-      const fxKind = ['fire', 'water', 'wind', 'earth'].includes(hitEl) && Math.random() < 0.85 ? hitEl : 'slash';
+      /* 속성별 이펙트: 화=화염 폭발 · 수=물보라 · 풍=회오리 · 지=암석 파편 · 기본=참절 */
+      const fxKind = fxKindFor(hitEl);
       spawnFx(target, fxKind, { crit: r.crit, adv: r.relation > 0, scale: r.crit ? 1.45 : (r.relation > 0 ? 1.18 : 1.0) });
-      applyHit(target, r, { dagul: isDagul ? dagulN : null, color: D.ELS[hitEl].light, knock, fx: (Math.random() * 72 - 36) });
+      applyHit(target, r, { dagul: isDagul ? dagulN : null, color: D.ELS[hitEl].light, knock, fx: (Math.random() * 72 - 36), single: true });
       if (!u.isHero) u.mp = Math.min(u.maxMp, u.mp + 2);
+      /* v4.1 창 관통 — 적중 시 뒤의 적 1명에게 0.6배 추가 타격 */
+      if (trait && trait.pierceMul && !isDagul && target.side === 'enemy') {
+        const nxt = BT.enemies.find(e => e.hp > 0 && e !== target && e.idx > target.idx) || BT.enemies.find(e => e.hp > 0 && e !== target);
+        if (nxt) {
+          const p2 = hitRoll(u, nxt, {});
+          if (p2.hit) {
+            const r2 = M.calcDamage(u, nxt, power * trait.pierceMul, { elVec, invert: BT.invert > 0, wards: activeWards(), hitEl });
+            spawnFx(nxt, fxKindFor(hitEl), { crit: r2.crit, adv: r2.relation > 0, scale: 0.9 });
+            applyHit(nxt, r2, { color: D.ELS[hitEl].light, knock: { dx: 10, dy: -4 }, fx: (Math.random() * 40 + 14), single: false, pierce: true });
+          } else applyMiss(nxt, { attacker: u.name + '의 관통', p: p2.p, tag: '관통 빗나감' });
+        }
+      }
     };
     if (motionOpt && motionOpt.noDash) { await go({ dx: 0, dy: 0, dist: 0 }); }
     else await attackMotion(u, target, go);
     void mvInfo;
     await bsleep(isDagul ? 260 : 400);
+  }
+  /** v4.1: 활 전체 사격 — 적 1기 0.90배 / 2~3기 0.68배 / 4~5기 0.58배 (반격 없음) */
+  function bowPowerFor(n) { const ap = D.WEAPON_TRAITS.bow.aoePower; return ap[clamp(n, 1, 5)] || 0.58; }
+  async function resolveBowVolley(u, primary) {
+    const targets = aliveEnemies();
+    if (!targets.length) return;
+    const power = bowPowerFor(targets.length);
+    const elVec = attackElVec(u);
+    const hitEl = D.EL_ORDER[elVec.indexOf(Math.max(elVec[0], elVec[1], elVec[2], elVec[3]))];
+    const info = { t: Date.now(), weapon: 'bow', aoe: targets.length, power, targetUids: targets.map(t => t.uid), hits: 0, misses: 0, noCounter: true };
+    BT.lastBow = info; BT.bowLog.push(info);
+    recMotion(u, primary || targets[0], { phase: 'bow', aoe: targets.length, power, weapon: 'bow', dist: 0 });
+    setLog(`🏹 ${u.name}의 활 전체 사격! ${targets.length}기에게 각 ${power}배 — 반격 없음`);
+    showBadge(`🏹 활 전체 사격 ×${targets.length} (각 ${power}배)`, 'blue');
+    if (P.sfx) P.sfx.adv();
+    if (u.el$) { u.el$.classList.add('acting'); }
+    await bsleep(160);
+    for (const t of targets) {
+      if (!BT.active) break;
+      if (t.hp <= 0) continue;
+      const hr = hitRoll(u, t, {});
+      spawnFx(t, fxKindFor(hitEl), { scale: 0.95 });
+      if (!hr.hit) { info.misses++; applyMiss(t, { attacker: u.name + '의 활', p: hr.p, fx: (Math.random() * 56 - 28) }); await bsleep(110); continue; }
+      const r = M.calcDamage(u, t, power, { elVec, invert: BT.invert > 0, wards: activeWards(), hitEl });
+      if (t.armorEl && t.armorEl === hitEl) r.mul = Math.round(r.mul * 0.8 * 100) / 100;
+      info.hits++;
+      applyHit(t, r, { color: D.ELS[hitEl].light, knock: { dx: 13, dy: -4 }, fx: (Math.random() * 72 - 36), single: false, bow: true });
+      await bsleep(120);
+      if (checkEnd()) break;
+    }
+    if (u.el$) u.el$.classList.remove('acting');
+    await bsleep(360);
   }
   /** v4.0 다굴(합동 공격): 참여 아군이 함께 대상 앞으로 달려들어 순차 연타 → 함께 복귀 */
   async function resolveDagul(group, target0, bonus) {
@@ -824,12 +1004,12 @@
     });
     await bsleep(100);
     /* ② 모두 함께 대상 앞으로 동시 돌진 */
+    members.forEach((m, i) => recMotion(m.u, target0, { phase: 'dash', dx: Math.round(mvs[i].dx), dy: Math.round(mvs[i].dy), dist: Math.round(mvs[i].dist), dagul: group.length }));
     const dashAnims = members.map((m, i) => {
       const body = bodyOf(m.u); if (!body || !body.animate) return null;
       try { return body.animate([{ transform: 'translate(0px,0px) scale(1.02,0.98)' }, { transform: `translate(${mvs[i].dx.toFixed(1)}px, ${mvs[i].dy.toFixed(1)}px) scale(1.08,1.03)` }], { duration: msT(125), easing: 'cubic-bezier(.45,.05,.85,.6)', fill: 'forwards' }); } catch (e) { return null; }
     });
     await Promise.all(dashAnims.map(a => a ? a.finished.catch(() => {}) : Promise.resolve()));
-    members.forEach((m, i) => recMotion(m.u, target0, { phase: 'dash', dx: Math.round(mvs[i].dx), dy: Math.round(mvs[i].dy), dist: Math.round(mvs[i].dist), dagul: group.length }));
     showBadge(`🔥 다굴 ×${group.length}!`, '');
     try {
       /* ③ 순차 연타 (짧은 간격으로 몰아치기) */
@@ -841,12 +1021,16 @@
         m.used = true;
         const elVecM = attackElVec(m.u);
         const hitEl = D.EL_ORDER[elVecM.indexOf(Math.max(elVecM[0], elVecM[1], elVecM[2], elVecM[3]))];
-        const r = M.calcDamage(m.u, tgt, bonus, { elVec: elVecM, invert: BT.invert > 0, wards: activeWards(), hitEl });
+        /* v4.1: 명중 판정 + 무기 보정 */
+        const hrM = hitRoll(m.u, tgt, {});
+        if (!hrM.hit) { applyMiss(tgt, { attacker: m.u.name, p: hrM.p, skill: '다굴', fx: (i % 2 ? 26 : -26) }); await bsleep(95); continue; }
+        const trM = weaponTraitOf(m.u);
+        const r = M.calcDamage(m.u, tgt, bonus * (trM ? (trM.atkMul || 1) : 1), { elVec: elVecM, invert: BT.invert > 0, wards: activeWards(), hitEl });
         const d = Math.hypot(mvs[i].dx, mvs[i].dy) || 1;
         const knock = { dx: Math.round(mvs[i].dx / d * (r.crit ? 18 : 11)), dy: Math.round(mvs[i].dy / d * (r.crit ? 13 : 8)) };
-        const fxKind = ['fire', 'water', 'wind', 'earth'].includes(hitEl) && Math.random() < 0.85 ? hitEl : 'slash';
+        const fxKind = fxKindFor(hitEl);
         spawnFx(tgt, fxKind, { crit: r.crit, adv: r.relation > 0, scale: r.crit ? 1.4 : 1.05 });
-        applyHit(tgt, r, { dagul: group.length, color: D.ELS[hitEl].light, knock, fx: (i % 2 ? 26 : -26) });
+        applyHit(tgt, r, { dagul: group.length, color: D.ELS[hitEl].light, knock, fx: (i % 2 ? 26 : -26), single: true });
         if (!m.u.isHero) m.u.mp = Math.min(m.u.maxMp, m.u.mp + 2);
         await bsleep(95);
         if (checkEnd()) break;
@@ -866,8 +1050,13 @@
       });
     }
   }
-  async function resolveSkill(u, targetUid) {
-    const sk = u.skill; if (!sk) return;
+  async function resolveSkill(u, targetUid, skillId) {
+    /* v4.1: 공용 습득 스킬(배수의 진·3단 공격·일격필살·충성 수호·치유 호흡·방어 돌파) 지원 */
+    const common = (skillId && D.COMMON_SKILLS[skillId]) ? D.COMMON_SKILLS[skillId] : null;
+    const sk = common || u.skill; if (!sk) return;
+    const skName = sk.name;
+    const skRec = { t: Date.now(), by: u.name, side: u.side, kind: u.kind, skillId: common ? skillId : null, name: skName };
+    BT.skillLog.push(skRec); BT.lastSkill = skRec;
     if (u.mp < sk.mp) { setLog(`${u.name}은(는) 기력이 부족해 공격한다!`); const t = enemyByUid(targetUid) && enemyByUid(targetUid).hp > 0 ? enemyByUid(targetUid) : focusEnemy(); if (t) await resolveAttack(u, t, 1, false); return; }
     u.mp -= sk.mp; refreshUnit(u);
     if (sk.kind === 'heal') {
@@ -885,6 +1074,26 @@
       if (!healed) setLog(`${u.name}의 ${sk.name}! (모두 건강하다)`);
       await bsleep(620); return;
     }
+    /* v4.1: 치유 호흡 — 자신 HP 30% 즉시 회복 */
+    if (sk.kind === 'self_heal') {
+      setLog(`${u.name}의 ${skName}! 호흡을 가다듬어 회복한다!`);
+      if (u.el$) { u.el$.classList.add('acting'); setTimeout(() => { if (u.el$) u.el$.classList.remove('acting'); }, 320 / BT.speed); }
+      await bsleep(240);
+      if (P.sfx) P.sfx.heal();
+      const before = u.hp; u.hp = Math.min(u.maxHp, u.hp + Math.round(u.maxHp * (sk.healPct || 0.30)));
+      if (u.hp > before) { floatNum(u, '+' + (u.hp - before), 'heal', skName); sparks(u, '#9fe8ff', 8); }
+      refreshUnit(u);
+      await bsleep(520); return;
+    }
+    /* v4.1: 충성 수호 — 이번 라운드 아군 단일 피해 40% 대신 맞아냄 */
+    if (sk.kind === 'ally_guard') {
+      u.guardAlly = true; u.guardAllyTurns = Math.max(1, sk.turns || 1);
+      setLog(`${u.name}의 ${skName}! 아군 앞장서서 단일 피해 40%를 대신 받는다!`);
+      if (P.sfx) P.sfx.buff();
+      spawnFx(u, 'guard', { scale: 1.15 });
+      floatNum(u, '수호', 'mp', skName + ' · 단일 피해 40% 대신'); sparks(u, '#9fd3ff'); refreshUnit(u);
+      await bsleep(520); return;
+    }
     if (sk.kind === 'guard') {
       u.guard = true; u.buff = Math.min(3, (u.buff || 0) + 1);
       setLog(`${u.name}의 ${sk.name}! 철벽 방어 태세 (피해 -50%, 공격↑)`);
@@ -893,8 +1102,15 @@
       floatNum(u, '철벽', 'mp', sk.name); sparks(u, '#9fd3ff'); refreshUnit(u);
       await bsleep(560); return;
     }
-    const elVec = sk.el ? M.vecFromEl(sk.el) : u.attr;
-    const hitEl = sk.el || u.el;
+    const elVec = common ? (u.attr || M.vecFromEl(u.el || 'earth')) : (sk.el ? M.vecFromEl(sk.el) : u.attr);
+    const hitEl = common ? u.el : (sk.el || u.el);
+    const dmgOpts = { elVec, invert: BT.invert > 0, wards: u.side === 'ally' ? activeWards() : null, hitEl,
+      critBonus: sk.critBonus || 0, ignoreDef: !!sk.pierce, ignoreGuard: !!sk.pierce };
+    /* v4.1: 배수의 진 — 방어 -35% (2턴 지속) */
+    if (sk.selfDefMul != null) {
+      u.defMul = sk.selfDefMul; u.defMulTurns = Math.max(1, sk.selfDefTurns || 2);
+      floatNum(u, '방어 -35%', 'weak', skName); sparks(u, '#ff9a52', 6); refreshUnit(u);
+    }
     if (sk.aoe) {
       setLog(`${u.name}의 ${sk.name}! 모든 적을 공격한다!`);
       if (u.el$) { u.el$.classList.add('acting'); }
@@ -904,10 +1120,12 @@
       const aoeTargets = u.side === 'ally' ? aliveEnemies() : aliveAllies();
       for (const t of aoeTargets) {
         if (t.hp <= 0) continue;
-        const r = M.calcDamage(u, t, sk.power, { elVec, invert: BT.invert > 0, wards: u.side === 'ally' ? activeWards() : null, hitEl });
+        const hr = hitRoll(u, t, { accMod: sk.accMod || 0 });
+        if (!hr.hit) { applyMiss(t, { attacker: u.name, skill: skName, p: hr.p, fx: (Math.random() * 56 - 28) }); await bsleep(150); if (checkEnd()) { if (u.el$) u.el$.classList.remove('acting'); return; } continue; }
+        const r = M.calcDamage(u, t, sk.power, dmgOpts);
         if (t.armorEl && t.armorEl === hitEl) r.mul = Math.round(r.mul * 0.8 * 100) / 100;
         spawnFx(t, ['fire', 'water', 'wind', 'earth'].includes(hitEl) ? hitEl : 'slash', { crit: r.crit, adv: r.relation > 0, scale: 1.1 });
-        applyHit(t, r, { color: D.ELS[hitEl].light, knock: { dx: (t.side === 'enemy' ? 12 : -12), dy: -4 } });
+        applyHit(t, r, { color: D.ELS[hitEl].light, knock: { dx: (t.side === 'enemy' ? 12 : -12), dy: -4 }, single: false });
         await bsleep(180);
         if (checkEnd()) { if (u.el$) u.el$.classList.remove('acting'); return; }
       }
@@ -918,13 +1136,38 @@
     if (u.side === 'ally') { if (!t || t.hp <= 0) t = focusEnemy(); }
     else { t = allyByUid(targetUid) || aliveAllies()[0]; }
     if (!t || t.hp <= 0) { setLog(`${u.name}의 ${sk.name}! (대상 없음)`); return; }
-    setLog(`${u.name}의 ${sk.name}! → ${t.name}`);
+    const accMod = sk.accMod || 0;
+    /* v4.1: 3단 공격 — 타당 0.48배 × 3히트, 히트마다 크리·회피 따로 판정 */
+    if (sk.kind === 'multi') {
+      const nHits = Math.max(2, sk.hits || 3);
+      setLog(`${u.name}의 ${skName}! ${nHits}연타! → ${t.name}`);
+      if (u.el$) { u.el$.classList.add('acting'); }
+      await bsleep(140);
+      for (let h = 0; h < nHits; h++) {
+        if (!BT.active) break;
+        if (!t || t.hp <= 0) { t = focusEnemy(); if (!t) break; }
+        const hr = hitRoll(u, t, { accMod });
+        if (!hr.hit) { applyMiss(t, { attacker: u.name, skill: skName, p: hr.p, tag: `${h + 1}타 빗나감`, fx: (h - 1) * 18 }); await bsleep(140); continue; }
+        const r = M.calcDamage(u, t, sk.power, dmgOpts);
+        if (t.armorEl && t.armorEl === hitEl) r.mul = Math.round(r.mul * 0.8 * 100) / 100;
+        spawnFx(t, fxKindFor(hitEl), { crit: r.crit, adv: r.relation > 0, scale: r.crit ? 1.3 : 1.0 });
+        applyHit(t, r, { dagul: null, color: D.ELS[hitEl].light, knock: { dx: 10, dy: -4 }, fx: (h - 1) * 24, single: true });
+        await bsleep(130);
+        if (checkEnd()) { if (u.el$) u.el$.classList.remove('acting'); return; }
+      }
+      if (u.el$) u.el$.classList.remove('acting');
+      await bsleep(340);
+      return;
+    }
+    setLog(`${u.name}의 ${skName}! → ${t.name}`);
     const go = async (mv) => {
-      const r = M.calcDamage(u, t, sk.power, { elVec, invert: BT.invert > 0, wards: u.side === 'ally' ? activeWards() : null, hitEl });
+      const hr = hitRoll(u, t, { accMod });
+      if (!hr.hit) { applyMiss(t, { attacker: u.name, skill: skName, p: hr.p, fx: (Math.random() * 72 - 36) }); return; }
+      const r = M.calcDamage(u, t, sk.power, dmgOpts);
       if (t.armorEl && t.armorEl === hitEl) r.mul = Math.round(r.mul * 0.8 * 100) / 100;
       const d = Math.hypot(mv.dx, mv.dy) || 1;
-      spawnFx(t, ['fire', 'water', 'wind', 'earth'].includes(hitEl) ? hitEl : 'slash', { crit: r.crit, adv: r.relation > 0, scale: r.crit ? 1.5 : 1.2 });
-      applyHit(t, r, { color: D.ELS[hitEl].light, knock: { dx: Math.round(mv.dx / d * 13), dy: Math.round(mv.dy / d * 9) } });
+      spawnFx(t, fxKindFor(hitEl), { crit: r.crit, adv: r.relation > 0, scale: r.crit ? 1.5 : 1.2 });
+      applyHit(t, r, { tag: '', color: D.ELS[hitEl].light, knock: { dx: Math.round(mv.dx / d * 13), dy: Math.round(mv.dy / d * 9) }, single: true, pierce: sk.pierce });
     };
     await attackMotion(u, t, go);
     await bsleep(520);
@@ -1047,6 +1290,23 @@
       const dx = g.dex[target.spId] || (g.dex[target.spId] = { seen: 0, caught: 0, best: null });
       dx.seen = Math.max(1, dx.seen || 0); dx.caught = (dx.caught || 0) + 1;
       if (!dx.best || M.gradeRank(pet.grade) < M.gradeRank(dx.best)) dx.best = pet.grade;
+      /* v4.1: 목표 등급(petKeepGrade) 미만이면 파티/창고에 넣지 않고 즉시 자동 방생 */
+      const keepGrade = (g.cfg && g.cfg.bs && g.cfg.bs.petKeepGrade) || 'off';
+      const keepRank = { off: -1, 'A': 2, 'S': 1, 'S+': 0 }[keepGrade];
+      const isQuestTarget = !!(BT.quest && BT.questSp === target.spId);
+      if (keepRank != null && keepRank >= 0 && !isQuestTarget && M.gradeRank(pet.grade) > keepRank) {
+        const val = M.releaseValue(pet);
+        P.Save.addStones(val);
+        BT.discarded.push({ sp: pet.sp, name: sp.name, grade: pet.grade, stones: val, keepGrade, caughtLv: pet.caughtLv });
+        target.captured = true; target.hp = 0;
+        if (target.el$) { target.el$.classList.add('captured'); target.el$.classList.remove('sel', 'turn'); }
+        floatNum(target, '방생', 'weak', `${pet.grade}등급 · 목표 ${keepGrade} 미만`);
+        setLog(`🗑 ${sp.name} ${pet.grade}등급 자동 방생! (목표 ${keepGrade}등급 미만 · 🪨 +${val})`);
+        if (P.UI && P.UI.toast) P.UI.toast(`🗑 ${pet.grade}등급 자동 방생 (+🪨 ${val}) — 목표 ${keepGrade}등급 이상만 보관!`, 2300);
+        if (P.Save) { P.Save.questCapture(target.spId); P.Save.saveNow(); }
+        await bsleep(420);
+        return;
+      }
       let where;
       if (g.party.length < D.PARTY_MAX) { g.party.push(pet); where = 'party'; }
       else { g.box.push(pet); where = 'box'; }
@@ -1132,12 +1392,22 @@
       if (a.cmd.type === 'attack' && u.side === 'ally') {
         const target0 = (enemyByUid(a.cmd.target) && enemyByUid(a.cmd.target).hp > 0) ? enemyByUid(a.cmd.target) : focusEnemy();
         if (!target0) { checkEnd(); return; }
+        /* v4.1: 활 장착 주인공 → 적 전체 광역 사격 (다굴 제외 · 반격 없음) */
+        if (u.isHero && u.weaponKind === 'bow') {
+          a.used = true;
+          await resolveBowVolley(u, target0);
+          if (!BT.active) return;
+          if (checkEnd()) return;
+          await bsleep(180);
+          continue;
+        }
         // 같은 턴 · 같은 적 · 순발력 ±25% 이내 일반 공격 아군 → 다굴 그룹
         const group = [a];
         for (let j = i + 1; j < actions.length; j++) {
           const b = actions[j];
           if (b.used || b.u.hp <= 0 || b.u.side !== 'ally') continue;
           if (b.cmd.type !== 'attack') continue;
+          if (b.u.isHero && b.u.weaponKind === 'bow') continue;
           if (b.cmd.target !== target0.uid && !(enemyByUid(b.cmd.target) && enemyByUid(b.cmd.target) === target0)) continue;
           if (!M.withinDagulRange(u.spd, b.u.spd)) continue;
           group.push(b);
@@ -1163,7 +1433,7 @@
         if (u.side === 'ally') { const t = (enemyByUid(a.cmd.target) && enemyByUid(a.cmd.target).hp > 0) ? enemyByUid(a.cmd.target) : focusEnemy(); if (t) await resolveAttack(u, t, 1, false); }
         else { const t = allyByUid(a.cmd.target) && allyByUid(a.cmd.target).hp > 0 ? allyByUid(a.cmd.target) : aliveAllies()[0]; if (t) await resolveAttack(u, t, 1, false); }
       } else if (a.cmd.type === 'skill') {
-        await resolveSkill(u, a.cmd.target);
+        await resolveSkill(u, a.cmd.target, a.cmd.skillId);
       } else if (a.cmd.type === 'spell') {
         await resolveSpell(u, a.cmd.spellId);
       } else if (a.cmd.type === 'capture') {
@@ -1183,6 +1453,11 @@
     // 라운드 종료: 주술 지속시간 감소
     D.EL_ORDER.forEach(el => { if (BT.wards[el] > 0) BT.wards[el]--; });
     if (BT.invert > 0) BT.invert--;
+    /* v4.1: 배수의 진 방어 저하·충성 수호 지속턴 감소 */
+    BT.allies.concat(BT.enemies).forEach(x => {
+      if (x.defMulTurns > 0) { x.defMulTurns--; if (x.defMulTurns <= 0) { x.defMul = null; x.defMulTurns = 0; } }
+      if (x.guardAllyTurns > 0) { x.guardAllyTurns--; if (x.guardAllyTurns <= 0) { x.guardAlly = false; x.guardAllyTurns = 0; } }
+    });
     BT.allies.concat(BT.enemies).forEach(x => { if (x.el$) { x.el$.classList.remove('turn'); } });
     if (checkEnd()) return;
     await bsleep(200);
@@ -1208,7 +1483,16 @@
     info.ups.forEach(u => rows.push(`<div class="br-up">⬆ ${U.esc(u.who)} Lv.${u.lv} 달성!${u.pts ? ` (자유 스탯 +${u.pts}P)` : ''}</div>`));
     info.evos.forEach(e => rows.push(`<div class="br-up evo">✦ ${U.esc(e.who)}이(가) ${M.evoName(e.stage)}(으)로 진화했다! ✦</div>`));
     info.notes.forEach(n => rows.push(`<div class="br-up warn">${n}</div>`));
-    const hunt = !!P.app.autoHunt && P.World.cur && !P.World.cur.def.safe;
+    /* v4.1: 레이드 결과 — 누적 데미지 · 금속 파편 · 보스 드롭 */
+    const rd = info.raid;
+    if (rd) {
+      rows.push(`<div class="br-row br-raid"><span>⚔ 레이드 ${U.esc(rd.bossName)} Lv.${rd.stage}${rd.cleared ? ' 격파!' : ''}</span><b>누적 데미지 ${rd.damage.toLocaleString()}</b></div>`);
+      rows.push(`<div class="br-row"><span>획득 금속 파편</span><b>🔩 +${rd.shards}</b></div>`);
+      if (rd.drops && rd.drops.length) rows.push(`<div class="br-row"><span>레이드 드롭</span><div class="br-chips">${rd.drops.map(d => `<span class="need-chip">${d.ic || '🎁'} ${U.esc(d.name)}${d.grade ? ' ' + d.grade : ''}${d.n > 1 ? ' ×' + d.n : ''}</span>`).join('')}</div></div>`);
+      if (rd.cleared) rows.push(`<div class="br-up evo">✦ ${U.esc(rd.bossName)} 격파! 다음 단계 Lv.${rd.nextStage}${rd.nextStage >= D.RAID_MAX_STAGE ? ' (최고 단계)' : ''}${rd.newBoss ? ' · 🔓 새 보스 발견!' : ''}</div>`);
+      else rows.push(`<div class="br-up warn">누적 데미지만큼 금속 파편을 받았어요 — 레이드 허브에서 다시 도전!</div>`);
+    }
+    const hunt = !rd && !!P.app.autoHunt && P.World.cur && !P.World.cur.def.safe;
     const lureLeft = P.G.lureLeft || 0;
     const chain = (BT.chain && lureLeft > 0) || hunt;
     const subExtra = hunt
@@ -1240,8 +1524,19 @@
       }, 1100 / BT.speed);
     }
   }
-  function showLoseOverlay() {
+  function showLoseOverlay(info) {
     const el = document.getElementById('battle-result');
+    const rd = info && info.raid;
+    if (rd) {
+      el.innerHTML = `<div class="br-card">
+        <div class="br-title lose">레이드 실패...</div>
+        <div class="br-sub">⚔ <b>${U.esc(rd.bossName)} Lv.${rd.stage}</b> · 누적 데미지 <b>${rd.damage.toLocaleString()}</b><br>획득 금속 파편 <b>🔩 +${rd.shards}</b> — 파티는 모닥불에서 회복됐어요. 레이드 허브에서 다시 도전!</div>
+        <div class="br-btns"><button class="btn btn-primary btn-xl" id="br-village2">🔥 모닥불로 돌아가기</button></div>
+      </div>`;
+      el.classList.add('show');
+      document.getElementById('br-village2').onclick = () => { if (P.sfx) P.sfx.click(); hideResultOverlay(); leaveBattle(true); };
+      return;
+    }
     el.innerHTML = `<div class="br-card">
       <div class="br-title lose">파티가 쓰러졌다...</div>
       <div class="br-sub">정신을 차려 보니 초원 거점 마을의 모닥불 앞이었다.<br>다행히 <b style="color:#9a4e2a">석기는 하나도 잃지 않았고</b>, 파티의 HP와 MP가 모두 회복됐다.</div>
@@ -1377,9 +1672,13 @@
       }
     }
     if (P.Save) P.Save.saveNow();
+    /* v4.1: 레이드 정산 — 누적 데미지·단계별 금속 파편 + 보스별 각성석/영혼 조각/전설 장비 드롭 */
+    if (BT.raid && P.Raid) {
+      info.raid = P.Raid.finishBattle(g, { bossId: BT.raid.bossId, stage: BT.raid.stage, damage: BT.raid.damage, cleared: result === 'win' });
+    }
     if (result === 'win') showWinOverlay(info);
-    else if (result === 'lose') { if (P.sfx) P.sfx.defeat(); showLoseOverlay(); }
-    else { hideResultOverlay(); leaveBattle(); if (P.UI) P.UI.toast('무사히 도망쳤어요!'); }
+    else if (result === 'lose') { if (P.sfx) P.sfx.defeat(); showLoseOverlay(info); }
+    else { hideResultOverlay(); leaveBattle(); if (P.UI) P.UI.toast(info.raid ? `🔩 금속 파편 +${info.raid.shards} (누적 데미지 ${info.raid.damage})` : '무사히 도망쳤어요!'); }
   }
 
   /* ---------------- 하단 나무 판자 상태바 · 배속 · AI모드 · 자동공격 · 제자리 자동사냥 ---------------- */
@@ -1462,13 +1761,17 @@
     const ak = document.getElementById('bt-auto'); if (ak) ak.onclick = () => toggleAutoAtk();
     const hb = document.getElementById('bt-autohunt'); if (hb) hb.onclick = () => toggleAutoHunt();
     const hf = document.getElementById('fw-autohunt'); if (hf) hf.onclick = () => toggleAutoHunt();
+    /* v4.1: 전투 중 정보 조회 — 페트 / 상태 (전투를 중단하지 않고 시트 오버레이) */
+    const bp = document.getElementById('bt-pet'); if (bp) bp.onclick = () => { if (P.sfx) P.sfx.click(); if (P.UI && P.UI.openBattlePet) P.UI.openBattlePet(); };
+    const bst = document.getElementById('bt-status'); if (bst) bst.onclick = () => { if (P.sfx) P.sfx.click(); if (P.UI) P.UI.openStatus(); };
   }
 
   P.Battle = {
-    BT, startEncounter, startBattle, startQuestBattle, abortBattle, rollEnemies, autoCommand, enemyCmd, computeOrder,
+    BT, startEncounter, startBattle, startQuestBattle, startRaidBattle, abortBattle, rollEnemies, autoCommand, enemyCmd, computeOrder,
     cycleSpeed, syncSpeedUi, syncAutoUi, syncAutoAtkUi, syncHuntUi, syncPos, toggleAuto, toggleAutoAtk,
-    toggleAutoHunt, setAutoHunt, bindTopButtons,
+    toggleAutoHunt, setAutoHunt, bindTopButtons, refreshHeroInBattle, noLv1AutoFlee,
     leaveBattle, focusEnemy, currentEnemyTarget, setTarget, renderPanel, autoCommand,
+    bowPowerFor, resolveBowVolley, resolveAttack, resolveSkill, resolveCapture, applyHit, hitRoll, weaponTraitOf,
     get active() { return BT.active; }
   };
   P.BT = BT;

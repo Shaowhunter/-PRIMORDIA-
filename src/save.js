@@ -33,10 +33,12 @@
       alloc: { hp: 0, atk: 0, def: 0, spd: 0 }, rbStats: { hp: 0, atk: 0, def: 0, spd: 0 }, rb: 0,
       hp: 0, mp: 0,
       stones: 150, fame: 0, contribution: 0, claimed: {},
-      inv: { lasso: 4, lasso2: 0, lasso3: 0, meat: 2, mpfruit: 1, loyaltyFeed: 1, lure: 1, warpFeather: 0, apple: 0 },
+      inv: { lasso: 4, lasso2: 0, lasso3: 0, meat: 2, mpfruit: 1, loyaltyFeed: 1, lure: 1, warpFeather: 0, apple: 0, soulShard: 0, awaken_earth: 0, awaken_water: 0, awaken_fire: 0, awaken_wind: 0 },
       mats: {}, items: [],
       equip: { weapon: null, armor: null, helmet: null, charm: null, earring: null, necklace: null, ring: null, belt: null },
-      party: [], lineup: [], box: [], dex: emptyDex(),
+      party: [], lineup: [], box: [], accountBox: [], dex: emptyDex(),
+      /* v4.1: 레이드(단계·일일 무료 도전·누적 데미지) + 금속 파편 + 계정창고 */
+      metalShards: 0, raid: { day: '', freeUsed: 0, bosses: {}, discovered: ['tyrant'] },
       quest: null, questCount: 0,
       lureLeft: 0, riding: null,
       map: 'village', x: D.MAPS.village.spawn[0] * 48, y: D.MAPS.village.spawn[1] * 48,
@@ -70,6 +72,11 @@
     out.items.forEach(it => { if (!it.bag) it.bag = 1; });
     out.party = Array.isArray(s.party) ? s.party.filter(p => p && D.SPECIES[p.sp]) : [];
     out.box = Array.isArray(s.box) ? s.box.filter(p => p && D.SPECIES[p.sp]) : [];
+    /* v4.1: 계정창고(accountBox) 호환 기본값 */
+    out.accountBox = Array.isArray(s.accountBox) ? s.accountBox.filter(p => p && D.SPECIES[p.sp]) : [];
+    /* v4.1: 레이드·금속 파편 호환 기본값 */
+    out.metalShards = Math.max(0, Math.floor(Number.isFinite(+s.metalShards) ? +s.metalShards : 0));
+    out.raid = (P.Raid && P.Raid.normalizeRaid) ? P.Raid.normalizeRaid(s.raid) : (s.raid || { day: '', freeUsed: 0, bosses: {}, discovered: ['tyrant'] });
     out.lineup = Array.isArray(s.lineup) ? s.lineup.filter(l => l && (l.t === 'bot' ? D.BOT_MAP[l.id] : out.party.some(p => p.id === l.id))) : [];
     out.rb = U.clamp(out.rb || 0, 0, D.MAX_REBIRTH);
     out.lv = U.clamp(Math.floor(out.lv || 1), 1, D.maxHeroLv(out.rb));
@@ -97,12 +104,21 @@
       p.caughtLv = U.clamp(p.caughtLv == null ? 1 : (p.caughtLv | 0), 1, D.maxPetLv(p));
       p.lv = U.clamp(Math.floor(p.lv || 1), 1, D.maxPetLv(p));
       p.bonus = U.clamp(p.bonus || 0, 0, D.MAX_BONUS_FRUIT);
+      /* v4.1: 공용 습득 스킬 슬롯 2칸 기본값 ['배수의 진', '3단 공격'] + 각성 단계 */
+      p.extraSkills = M.normExtraSkills(p.extraSkills);
+      p.awaken = U.clamp(Math.floor(p.awaken || 0), 0, D.MAX_AWAKEN);
       const st2 = M.petStats(p);
       p.hp = U.clamp(Number.isFinite(p.hp) ? p.hp : st2.maxHp, 0, st2.maxHp);
       p.mp = U.clamp(Number.isFinite(p.mp) ? p.mp : st2.maxMp, 0, st2.maxMp);
     };
     out.party.forEach(fixPet);
     out.box.forEach(fixPet);
+    out.accountBox.forEach(fixPet);
+    /* accountBox 3중 중복 방지 (같은 펫 id가 양쪽에 있으면 파티/창고 우선) */
+    {
+      const ids = new Set(out.party.map(p => p.id).concat(out.box.map(p => p.id)));
+      out.accountBox = out.accountBox.filter(p => { if (ids.has(p.id)) return false; ids.add(p.id); return true; });
+    }
     /* v4.0: 초기 기본 동행 봇 1명 — 사용자가 봇을 직접 손대지 않은 세이브에만 적용 */
     if (!out.flags.botManual) {
       const botIdx = out.lineup.map((l, i) => l.t === 'bot' ? i : -1).filter(i => i >= 0);

@@ -304,6 +304,47 @@
       skill: { name: '천공의 돌풍', mp: 14, kind: 'damage', power: 1.38, el: 'wind', aoe: true, desc: '하늘을 가르는 돌풍으로 모든 적에게 바람 피해를 입힌다.' },
       drops: ['gale', 'pearl', 'steel'], exp: 150, stones: 120,
       zone: { map: 'crystal', x: 46, y: 28, name: '공간의 동굴 · 남동쪽 제단', lv: 110 }
+    },
+    /* ---- v4.1 레이드 전용 거대 기계 보스 5종 (필드에 출현하지 않고 레이드 허브에서만 도전) ---- */
+    raid_tyrant: {
+      name: '강철 폭군', img: 'assets/boss_mech_rex.png', el: 'fire', attr: [0, 0, 7, 3], role: '👑 레이드 보스', family: 'raid', rare: true, boss: true, tier: 3, raid: true,
+      tint: null,
+      desc: '기계 제단 한가운데를 지키는 입문 레이드 보스. 무속성·화의 강철 폭풍으로 전장을 쓸어버린다.',
+      base: { hp: 58, atk: 14, def: 9, spd: 10 }, gr: { hp: 1.35, atk: 1.25, def: 1.05, spd: 0.9 },
+      skill: { name: '강철 폭풍', mp: 12, kind: 'damage', power: 1.22, el: 'fire', aoe: true, desc: '강철 파편의 폭풍으로 모든 적에게 불 피해를 입힌다.' },
+      drops: ['steel', 'flame'], exp: 120, stones: 20
+    },
+    raid_colossus: {
+      name: '철갑 거신', img: 'assets/boss_mech_rex.png', el: 'earth', attr: [10, 0, 0, 0], role: '👑 레이드 보스', family: 'raid', rare: true, boss: true, tier: 3, raid: true,
+      tint: 'hue-rotate(42deg) saturate(.72) brightness(.96)',
+      desc: '대지의 광맥을 삼킨 거대 기계 거신. 묵직한 대지의 철퇴로 탱커를 짓밟는다.',
+      base: { hp: 68, atk: 13, def: 13, spd: 7 }, gr: { hp: 1.55, atk: 1.15, def: 1.25, spd: 0.6 },
+      skill: { name: '대지의 철퇴', mp: 13, kind: 'damage', power: 1.25, el: 'earth', aoe: true, desc: '대지를 내리쳐 모든 적에게 대지 피해를 입힌다.' },
+      drops: ['steel', 'stone'], exp: 130, stones: 22
+    },
+    raid_seadragon: {
+      name: '강철 해룡', img: 'assets/boss_leviathan.png', el: 'water', attr: [0, 10, 0, 0], role: '👑 레이드 보스', family: 'raid', rare: true, boss: true, tier: 3, raid: true,
+      tint: 'hue-rotate(10deg) saturate(.95) brightness(1.02)',
+      desc: '심해의 강철 껍질을 두른 거대 수룡. 강철 해일로 모든 적을 집어삼킨다.',
+      base: { hp: 66, atk: 14, def: 11, spd: 9 }, gr: { hp: 1.5, atk: 1.2, def: 1.15, spd: 0.75 },
+      skill: { name: '강철 해일', mp: 13, kind: 'damage', power: 1.24, el: 'water', aoe: true, desc: '강철이 섞인 해일로 모든 적에게 물 피해를 입힌다.' },
+      drops: ['steel', 'aqua'], exp: 130, stones: 22
+    },
+    raid_firedragon: {
+      name: '화염 강철룡', img: 'assets/boss_leviathan.png', el: 'fire', attr: [0, 0, 10, 0], role: '👑 레이드 보스', family: 'raid', rare: true, boss: true, tier: 3, raid: true,
+      tint: 'hue-rotate(-42deg) saturate(1.55) brightness(1.0)',
+      desc: '용광로의 불을 품은 강철룡. 모든 것을 녹이는 용암 분출을 내뿜는다.',
+      base: { hp: 62, atk: 17, def: 10, spd: 11 }, gr: { hp: 1.4, atk: 1.4, def: 1.0, spd: 0.85 },
+      skill: { name: '용암 분출', mp: 14, kind: 'damage', power: 1.34, el: 'fire', aoe: false, desc: '끓는 용암을 뿜어 적 1명에게 치명적인 불 피해를 입힌다.' },
+      drops: ['steel', 'flame'], exp: 140, stones: 24
+    },
+    raid_stormwing: {
+      name: '폭풍 강철익룡', img: 'assets/boss_mech_rex.png', el: 'wind', attr: [0, 0, 0, 10], role: '👑 레이드 보스', family: 'raid', rare: true, boss: true, tier: 3, raid: true,
+      tint: 'hue-rotate(165deg) saturate(1.05) brightness(1.06)',
+      desc: '폭풍의 날개를 단 기계 익룡. 하늘에서 강철 폭격을 퍼붓는다.',
+      base: { hp: 58, atk: 15, def: 9, spd: 15 }, gr: { hp: 1.3, atk: 1.3, def: 0.95, spd: 1.2 },
+      skill: { name: '폭풍 폭격', mp: 14, kind: 'damage', power: 1.3, el: 'wind', aoe: true, desc: '폭풍을 가르며 모든 적에게 바람 피해를 입힌다.' },
+      drops: ['steel', 'gale'], exp: 140, stones: 24
     }
   };
   Object.keys(NEW_SPECIES).forEach(id => { NEW_SPECIES[id].id = id; SPECIES[id] = NEW_SPECIES[id]; });
@@ -409,17 +450,17 @@
 
   /* ---------------- 장비 종류 / 아이템 ---------------- */
   const KINDS = {
-    axe: { slot: 'weapon', name: '도끼', icon: '🪓', atk: 1.25, def: 0, spd: 0, hp: 0, desc: '높은 공격력의 근접 무기' },
-    spear: { slot: 'weapon', name: '창', icon: '🔱', atk: 1.05, def: 0, spd: 0.12, hp: 0, desc: '공격과 순발의 균형 무기' },
-    club: { slot: 'weapon', name: '곤봉', icon: '🏏', atk: 1.12, def: 0.25, spd: 0, hp: 0, desc: '방어도 함께 오르는 둔기' },
-    bow: { slot: 'weapon', name: '활', icon: '🏹', atk: 0.9, def: 0, spd: 0.28, hp: 0, desc: '순발력이 크게 오르는 원거리 무기' },
+    axe: { slot: 'weapon', name: '도끼', icon: '🪓', atk: 1.25, def: 0, spd: 0, hp: 0, desc: '단일 고화력 근접 무기 (일반 공격 ×1.08)' },
+    spear: { slot: 'weapon', name: '창', icon: '🔱', atk: 1.05, def: 0, spd: 0.12, hp: 0, desc: '관통 창 — 적중 시 뒤의 적 1명에게 0.6배 추가 타격' },
+    club: { slot: 'weapon', name: '곤봉', icon: '🏏', atk: 1.12, def: 0.25, spd: 0, hp: 0, desc: '균형·고명중 둔기 (명중 +6%)' },
+    bow: { slot: 'weapon', name: '활', icon: '🏹', atk: 0.9, def: 0, spd: 0.28, hp: 0, desc: '전체 광역 사격 — 적 수에 따라 0.90/0.68/0.58배 (반격 없음)' },
     armor: { slot: 'armor', name: '합갑', icon: '🦺', atk: 0, def: 1.0, spd: 0, hp: 0.5, desc: '몸을 지키는 갑옷 (HP·방어)' },
     helmet: { slot: 'helmet', name: '합투', icon: '⛑️', atk: 0, def: 0.6, spd: 0, hp: 0.2, desc: '머리를 지키는 투구 (방어)' },
     charm: { slot: 'charm', name: '정령석', icon: '🔮', atk: 0, def: 0, spd: 0, hp: 0, desc: '정령 주술이 깃든 부적 (기력 증가)' },
-    earring: { slot: 'earring', name: '귀걸이', icon: '💫', atk: 0.9, def: 0, spd: 0.25, hp: 0, desc: '공격·순발 보조 장신구' },
-    necklace: { slot: 'necklace', name: '목걸이', icon: '📿', atk: 0.4, def: 0.5, spd: 0, hp: 0.3, desc: '공격·방어·HP 보조 장신구' },
-    ring: { slot: 'ring', name: '반지', icon: '💍', atk: 0.6, def: 0.5, spd: 0, hp: 0, desc: '공격·방어 보조 장신구' },
-    belt: { slot: 'belt', name: '허리띠', icon: '🎗', atk: 0, def: 0.8, spd: 0, hp: 0.6, desc: '방어·HP 보조 장신구' }
+    earring: { slot: 'earring', name: '귀걸이', icon: '💫', atk: 0.9, def: 0, spd: 0.25, hp: 0, acc: 0, eva: 0.7, desc: '공격·순발·회피 보조 장신구' },
+    necklace: { slot: 'necklace', name: '목걸이', icon: '📿', atk: 0.4, def: 0.5, spd: 0, hp: 0.3, acc: 0.6, eva: 0.2, desc: '공격·방어·HP·명중 보조 장신구' },
+    ring: { slot: 'ring', name: '반지', icon: '💍', atk: 0.6, def: 0.5, spd: 0, hp: 0, acc: 0.5, eva: 0.1, desc: '공격·방어·명중 보조 장신구' },
+    belt: { slot: 'belt', name: '허리띠', icon: '🎗', atk: 0, def: 0.8, spd: 0, hp: 0.6, acc: 0, eva: 0.3, desc: '방어·HP·회피 보조 장신구' }
   };
   const SLOT_NAMES = { weapon: '무기', armor: '갑옷', helmet: '투구', charm: '부적', earring: '귀걸이', necklace: '목걸이', ring: '반지', belt: '허리띠' };
   const SLOT_KEYS = ['weapon', 'armor', 'helmet', 'charm', 'earring', 'necklace', 'ring', 'belt'];
@@ -444,6 +485,86 @@
     { id: 'ring', slot: 'ring', kind: 'ring', icon: '💍', name: '강철 반지', need: [['steel', 1], ['stone', 1]], desc: '강철파편 1 + 돌 1 → 공격·방어 보조' },
     { id: 'belt', slot: 'belt', kind: 'belt', icon: '🎗', name: '튼튼한 허리띠', need: [['hide', 2], ['gale', 1]], desc: '가죽 2 + 바람깃 1 → 방어·HP 보조' }
   ];
+
+  /* =====================================================================
+     v4.1 공용 페트 습득 스킬 6종 — 페트 고유 스킬 외에 추가 슬롯 2칸에 장착
+     ===================================================================== */
+  const COMMON_SKILLS = {
+    '배수의 진': { name: '배수의 진', icon: '💢', mp: 14, kind: 'damage', power: 1.85, aoe: false, el: null, selfDefMul: 0.65, selfDefTurns: 2, desc: '방어력 -35%를 감수하고 공격력 1.85배의 초고화력 일격을 날린다. (2턴 지속)' },
+    '3단 공격': { name: '3단 공격', icon: '⚡', mp: 12, kind: 'multi', power: 0.48, hits: 3, aoe: false, el: null, desc: '적 1명에게 0.48배 3연타. 타격마다 크리티컬·회피를 따로 판정한다.' },
+    '일격필살': { name: '일격필살', icon: '🎯', mp: 13, kind: 'damage', power: 1.25, aoe: false, el: null, critBonus: 0.35, accMod: -10, desc: '치명타율 +35%, 명중 -10%의 단발 강타.' },
+    '충성 수호': { name: '충성 수호', icon: '🛡', mp: 10, kind: 'ally_guard', aoe: false, el: null, redirect: 0.40, reduce: 0.25, turns: 1, desc: '이번 라운드 아군에게 오는 단일 피해의 40%를 대신 맞아낸다 (피해 25% 감소).' },
+    '치유 호흡': { name: '치유 호흡', icon: '💚', mp: 9, kind: 'self_heal', healPct: 0.30, aoe: false, el: null, desc: '자신의 HP를 최대치의 30% 즉시 회복한다.' },
+    '방어 돌파': { name: '방어 돌파', icon: '🔨', mp: 12, kind: 'damage', power: 1.35, aoe: false, el: null, pierce: true, desc: '적의 방어력과 방어 태세를 무시하고 1.35배 강타를 날린다.' }
+  };
+  const COMMON_SKILL_ORDER = ['배수의 진', '3단 공격', '일격필살', '충성 수호', '치유 호흡', '방어 돌파'];
+  const EXTRA_SKILL_SLOTS = 2;
+  const DEFAULT_EXTRA_SKILLS = ['배수의 진', '3단 공격'];
+
+  /* =====================================================================
+     v4.1 무기 타입별 정체성 + 명중/회피 클램프
+     ===================================================================== */
+  const WEAPON_TRAITS = {
+    axe: { id: 'axe', name: '도끼', acc: 0, atkMul: 1.08, desc: '단일 고화력 — 일반 공격 ×1.08' },
+    spear: { id: 'spear', name: '창', acc: 1, atkMul: 1.0, pierceMul: 0.6, desc: '관통 — 적중 시 뒤의 적 1명에게 0.6배 추가 타격' },
+    club: { id: 'club', name: '곤봉', acc: 6, atkMul: 0.98, desc: '균형·고명중 — 명중 +6%' },
+    bow: { id: 'bow', name: '활', acc: 2, atkMul: 1.0, aoe: true, aoePower: { 1: 0.90, 2: 0.68, 3: 0.68, 4: 0.58, 5: 0.58 }, desc: '전체 광역 사격 — 적 1기 0.90배 / 2~3기 0.68배 / 4~5기 0.58배 (반격 없음)' }
+  };
+  const HIT_BALANCE = { base: 0.88, spdK: 0.28, lvK: 0.003, lvCap: 0.05, min: 0.55, max: 0.98 };
+
+  /* =====================================================================
+     v4.1 레이드 — 속성별 거대 기계 보스 5종 (단계 Lv.1~50) + 금속 파편 상점
+     ===================================================================== */
+  const RAID_MAX_STAGE = 50;
+  const RAID_DAILY_FREE = 1; // 일일 무료 도전 1회
+  const RAID_EXTRA_COST = 3; // 이후 구운 고기 3개 소모
+  const RAID_BOSSES = [
+    { id: 'tyrant', sp: 'raid_tyrant', name: '강철 폭군', el: 'fire', tag: '중앙 · 무속성·화', role: '입문 레이드', unlock: null,
+      focus: '입문 레이드 · 영혼 조각 · 강철파편', awaken: null, soul: 2,
+      gear: { slot: 'weapon', kind: 'axe', name: '폭군의 강철도끼', grade: 'A', tier: 3 } },
+    { id: 'colossus', sp: 'raid_colossus', name: '철갑 거신', el: 'earth', tag: '대지 속성', role: '탱커 레이드', unlock: 'tyrant',
+      focus: '하급 대지의 각성석 · 탱커 펫 장비', awaken: 'awaken_earth', awakenName: '하급 대지의 각성석', soul: 3,
+      gear: { slot: 'armor', kind: 'armor', name: '거신의 철갑', grade: 'A', tier: 3 } },
+    { id: 'seadragon', sp: 'raid_seadragon', name: '강철 해룡', el: 'water', tag: '물 속성', role: '속도 레이드', unlock: 'colossus',
+      focus: '하급 물의 각성석 · 속도/수룡 장비', awaken: 'awaken_water', awakenName: '하급 물의 각성석', soul: 3,
+      gear: { slot: 'earring', kind: 'earring', name: '해룡의 비늘귀걸이', grade: 'A', tier: 3 } },
+    { id: 'firedragon', sp: 'raid_firedragon', name: '화염 강철룡', el: 'fire', tag: '불 속성', role: '딜러 레이드', unlock: 'seadragon',
+      focus: '하급 불의 각성석 · 딜러 무기', awaken: 'awaken_fire', awakenName: '하급 불의 각성석', soul: 3,
+      gear: { slot: 'weapon', kind: 'spear', name: '화염강철룡의 창', grade: 'S', tier: 3 } },
+    { id: 'stormwing', sp: 'raid_stormwing', name: '폭풍 강철익룡', el: 'wind', tag: '바람 속성', role: '회피·명중 레이드', unlock: 'firedragon',
+      focus: '하급 바람의 각성석 · 회피/명중 장신구', awaken: 'awaken_wind', awakenName: '하급 바람의 각성석', soul: 3,
+      gear: { slot: 'necklace', kind: 'necklace', name: '폭풍익룡의 목걸이', grade: 'S', tier: 3 } }
+  ];
+  /* 각성석 — 펫 각성(성장/보정 강화)에 사용 */
+  const AWAKEN_STONES = {
+    awaken_earth: { id: 'awaken_earth', name: '하급 대지의 각성석', ic: '🪨', el: 'earth' },
+    awaken_water: { id: 'awaken_water', name: '하급 물의 각성석', ic: '💧', el: 'water' },
+    awaken_fire: { id: 'awaken_fire', name: '하급 불의 각성석', ic: '🔥', el: 'fire' },
+    awaken_wind: { id: 'awaken_wind', name: '하급 바람의 각성석', ic: '🍃', el: 'wind' }
+  };
+  const AWAKEN_ORDER = ['awaken_earth', 'awaken_water', 'awaken_fire', 'awaken_wind'];
+  const MAX_AWAKEN = 5; // 각성 1단계당 스탯 +3%
+  const SOUL_SHARD = { id: 'soulShard', name: '영혼 조각', ic: '✨' };
+  /* 금속 파편 전용 레이드 상점 */
+  const RAID_SHOP = [
+    { id: 'egg_legend', name: '전설의 펫 알', ic: '🥚', cost: 300, kind: 'egg', pool: ['rex', 'brachio', 'leviathan'], minGrade: 'S', desc: '전설급 펫 1마리 (태양티라노·안개브라키오·심해 리바이어던, S등급 이상)' },
+    { id: 'egg_guard', name: '수호의 펫 알', ic: '🥚', cost: 600, kind: 'egg', pool: ['guard_azure', 'guard_white', 'guard_red', 'guard_black', 'aegis_terra', 'aegis_pyro', 'aegis_tide', 'aegis_gale'], minGrade: 'S', desc: '수호급 펫 1마리 (4대 수호짐승·6환생 수호공룡, S등급 이상)' },
+    { id: 'awaken_earth', name: '하급 대지의 각성석', ic: '🪨', cost: 80, kind: 'awaken', key: 'awaken_earth', desc: '펫 각성 재료 — 펫정보에서 사용 시 각성 +1 (스탯 +3%, 최대 5)' },
+    { id: 'awaken_water', name: '하급 물의 각성석', ic: '💧', cost: 80, kind: 'awaken', key: 'awaken_water', desc: '펫 각성 재료 — 펫정보에서 사용 시 각성 +1 (스탯 +3%, 최대 5)' },
+    { id: 'awaken_fire', name: '하급 불의 각성석', ic: '🔥', cost: 80, kind: 'awaken', key: 'awaken_fire', desc: '펫 각성 재료 — 펫정보에서 사용 시 각성 +1 (스탯 +3%, 최대 5)' },
+    { id: 'awaken_wind', name: '하급 바람의 각성석', ic: '🍃', cost: 80, kind: 'awaken', key: 'awaken_wind', desc: '펫 각성 재료 — 펫정보에서 사용 시 각성 +1 (스탯 +3%, 최대 5)' },
+    { id: 'gear_bow', name: '폭풍의 활', ic: '🏹', cost: 220, kind: 'gear', item: { slot: 'weapon', kind: 'bow', name: '폭풍의 활', tier: 4, grade: 'S', el: 'wind' }, desc: 'S등급 활 (tier 4) — 전체 광역 사격' },
+    { id: 'gear_armor', name: '철갑 합갑', ic: '🦺', cost: 200, kind: 'gear', item: { slot: 'armor', kind: 'armor', name: '철갑 합갑', tier: 4, grade: 'S', el: 'earth' }, desc: 'S등급 합갑 (tier 4) — 방어·HP' },
+    { id: 'gear_ring', name: '정밀의 반지', ic: '💍', cost: 160, kind: 'gear', item: { slot: 'ring', kind: 'ring', name: '정밀의 반지', tier: 4, grade: 'S' }, desc: 'S등급 반지 (tier 4) — 공격·방어·명중' },
+    { id: 'gear_neck', name: '명중의 목걸이', ic: '📿', cost: 180, kind: 'gear', item: { slot: 'necklace', kind: 'necklace', name: '명중의 목걸이', tier: 4, grade: 'S' }, desc: 'S등급 목걸이 (tier 4) — 공격·방어·HP·명중' },
+    { id: 'gear_ear', name: '회피의 귀걸이', ic: '💫', cost: 180, kind: 'gear', item: { slot: 'earring', kind: 'earring', name: '회피의 귀걸이', tier: 4, grade: 'S' }, desc: 'S등급 귀걸이 (tier 4) — 공격·순발·회피' },
+    { id: 'lasso3_pack', name: '마스터 올가미 ×3', ic: '🏅', cost: 45, kind: 'cons', key: 'lasso3', n: 3, desc: '포획 확률 ×1.75 올가미 3개' },
+    { id: 'apple_pack', name: '성장의 열매 ×2', ic: '🍎', cost: 90, kind: 'cons', key: 'apple', n: 2, desc: '펫 성장 보정 +4% 열매 2개 (최대 5회)' },
+    { id: 'meat_pack', name: '구운 고기 ×10', ic: '🍖', cost: 30, kind: 'cons', key: 'meat', n: 10, desc: 'HP +60 고기 10개 · 레이드 추가 도전에도 사용' },
+    { id: 'loyalty_pack', name: '충성 먹이 ×3', ic: '🍪', cost: 60, kind: 'cons', key: 'loyaltyFeed', n: 3, desc: '충성도 +20 먹이 3개' }
+  ];
+  const RAID_SHOP_MAP = {}; RAID_SHOP.forEach(s => { RAID_SHOP_MAP[s.id] = s; });
+  const ACCOUNT_BOX_MAX = 60;
 
   const SPELLS = {
     ward_earth: { id: 'ward_earth', name: '대지 우대', icon: '⛰', el: 'earth', mp: 14, kind: 'ward', turns: 3, desc: '3턴 동안 아군의 대지(지) 속성 공격 위력 ×1.25' },
@@ -564,8 +685,11 @@
     otherSpell: false, otherSpellPct: 30, otherItem: true, otherItemPct: 60, otherMpRecover: true, otherMpRecoverPct: 100,
     dropAllMeat: false, autoMeat: false, autoStack: true,
     /* 페트설정 */
-    petLvOn: false, petLvMax: 1, petCapture: false
+    petLvOn: false, petLvMax: 1, petCapture: false,
+    /* v4.1 펫잡러 자동화: 1레벨 없으면 자동 도망 · 목표 등급 미만 자동 방생 */
+    petCapFlee: false, petKeepGrade: 'off'
   };
+  const PET_KEEP_GRADES = [['off', '자동 방생 안 함'], ['A', 'A등급 미만 방생'], ['S', 'S등급 미만 방생'], ['S+', 'S+등급 미만 방생']];
   const PARTY_MAX = 4, BOX_MAX = 30, LINEUP_MAX = 4, MAX_ENH = 10, MAX_BONUS_FRUIT = 5;
   const DAGUL = { range: 0.25, bonus: { 2: 1.15, 3: 1.28, 4: 1.38, 5: 1.45 } };
   const RIDE_STAGES = [
@@ -636,12 +760,14 @@
     EL_ORDER, ELS, EL_INDEX, SPECIES, SPECIES_LIST, STARTERS,
     MAPS, MAP_ORDER, PORTALS, MATS, MAT_ORDER, MAX_GRADE,
     KINDS, SLOT_NAMES, SLOT_KEYS, GRADE_ORDER, GRADE_MUL, RECIPES, SPELLS,
+    COMMON_SKILLS, COMMON_SKILL_ORDER, EXTRA_SKILL_SLOTS, DEFAULT_EXTRA_SKILLS, WEAPON_TRAITS, HIT_BALANCE,
+    RAID_MAX_STAGE, RAID_DAILY_FREE, RAID_EXTRA_COST, RAID_BOSSES, AWAKEN_STONES, AWAKEN_ORDER, MAX_AWAKEN, SOUL_SHARD, RAID_SHOP, RAID_SHOP_MAP, ACCOUNT_BOX_MAX,
     CONS, CONS_ORDER, LASSO_MUL, SHOP_GEAR, SHOP_MATS, BOTS, BOT_MAP,
     MAX_LV, MAX_LV_6, MAX_PET_LV, MAX_PET_LV_RB, REBIRTH_LV, maxHeroLv, maxPetLv, MAX_REBIRTH, MAX_PET_RB, PARTY_MAX, BOX_MAX, LINEUP_MAX, MAX_ENH, MAX_BONUS_FRUIT,
     DAGUL, RIDE_STAGES, PET_REBIRTH_COST, TITLES, REBIRTH_GIFTS,
     QUEST_TYPES, CONTRIB_MILESTONES, ATTR_PRESETS, STAT_PRESETS,
     FAMILIES, CAPTURE_FAMILIES, OHYEONGJE_IDS, AEGIS_IDS,
-    RB_STAGES, rbStage, rbStyle, DEFAULT_BOT, HUNT_ZONES, VILLAGE_AREAS, REBIRTH_CAVES, BATTLE_SETTINGS_DEFAULT,
+    RB_STAGES, rbStage, rbStyle, DEFAULT_BOT, HUNT_ZONES, VILLAGE_AREAS, REBIRTH_CAVES, BATTLE_SETTINGS_DEFAULT, PET_KEEP_GRADES,
     BUILD_PRESETS, CLASSIC_PRESETS, CLASSIC_CONST,
     EXP_GUIDE: { heroExpNeed: null }
   };

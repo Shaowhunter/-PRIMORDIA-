@@ -160,18 +160,29 @@
       loyalty: opts.loyalty != null ? opts.loyalty : 65, hp: 0, mp: 0,
       ride: opts.ride || 0, rb,
       /* v4.0: 포획 당시 레벨 저장 — 1이면 ★ 1렙 육성(성장 100%), 2+면 야생 포획(0.86~0.92) */
-      caughtLv: clamp(opts.caughtLv != null ? opts.caughtLv : petLvBefore(lv, rb), 1, maxLv)
+      caughtLv: clamp(opts.caughtLv != null ? opts.caughtLv : petLvBefore(lv, rb), 1, maxLv),
+      /* v4.1: 공용 습득 스킬 슬롯 2칸 + 각성 단계 */
+      extraSkills: normExtraSkills(opts.extraSkills), awaken: clamp(opts.awaken || 0, 0, D.MAX_AWAKEN)
     };
     const st = petStats(pet); pet.hp = st.maxHp; pet.mp = st.maxMp;
     return pet;
   }
   function petLvBefore(lv, rb) { return clamp(Math.floor(lv || 1), 1, D.maxPetLv({ rb: rb || 0 })); }
+  /** v4.1: 공용 스킬 슬롯 정규화 — 유효한 스킬명 최대 2개, 갭 기본값 ['배수의 진','3단 공격'] */
+  function normExtraSkills(arr) {
+    const out = [];
+    (Array.isArray(arr) ? arr : D.DEFAULT_EXTRA_SKILLS).forEach(n => {
+      if (D.COMMON_SKILLS[n] && out.indexOf(n) < 0 && out.length < D.EXTRA_SKILL_SLOTS) out.push(n);
+    });
+    return out;
+  }
   function evoStage(lv) { return lv >= 60 ? 'ancient' : lv >= 30 ? 'adult' : 'baby'; }
   function evoName(stage) { return stage === 'ancient' ? '고대종' : stage === 'adult' ? '성체' : '아기'; }
   function evoMul(lv) { return lv >= 60 ? 1.22 : lv >= 30 ? 1.10 : 1; }
   function petStats(d) {
     const sp = D.SPECIES[d.sp]; const g = Math.max(0, d.lv - 1);
-    const k = evoMul(d.lv) * (1 + 0.04 * (d.bonus || 0));
+    /* v4.1: 각성(각성석) 1단계당 스탯 +3% */
+    const k = evoMul(d.lv) * (1 + 0.04 * (d.bonus || 0)) * (1 + 0.03 * (d.awaken || 0));
     const r = d.roll; const gr = sp.gr;
     /* v4.0: 초기치(base)는 100% 보존, 성장분에만 야생 포획 패널티(0.86~0.92) · 진화 성장 보너스 적용 */
     const wm = wildMul(d.caughtLv);
@@ -219,12 +230,12 @@
 
   /* ---------------- 스탯 ---------------- */
   function itemStats(it) {
-    if (!it) return { atk: 0, def: 0, hp: 0, spd: 0, mp: 0 };
+    if (!it) return { atk: 0, def: 0, hp: 0, spd: 0, mp: 0, acc: 0, eva: 0 };
     const k = D.KINDS[it.kind] || D.KINDS.axe;
     const gm = D.GRADE_MUL[it.grade] || 1;
     const em = 1 + 0.08 * (it.enh || 0);
     const t = it.tier || 1;
-    const out = { atk: 0, def: 0, hp: 0, spd: 0, mp: 0 };
+    const out = { atk: 0, def: 0, hp: 0, spd: 0, mp: 0, acc: 0, eva: 0 };
     if (k.slot === 'weapon') {
       out.atk = Math.round((6 + t * 3.0) * k.atk * gm * em);
       if (k.spd) out.spd = Math.round((6 + t * 3.0) * k.spd * gm * em);
@@ -237,8 +248,26 @@
       out.hp = Math.round((4 + t * 1.5) * gm * em);
     } else if (k.slot === 'charm') {
       out.mp = Math.round((8 + t * 2.5) * gm * em);
+    } else {
+      /* v4.1: 장신구 4종(귀걸이·목걸이·반지·허리띠) 스탯 + 명중/회피 보정 */
+      if (k.atk) out.atk = Math.round((4 + t * 2.2) * k.atk * gm * em);
+      if (k.def) out.def = Math.round((4 + t * 2.2) * k.def * gm * em);
+      if (k.hp) out.hp = Math.round((6 + t * 3.0) * k.hp * gm * em);
+      if (k.spd) out.spd = Math.round((4 + t * 2.2) * k.spd * gm * em);
+      if (k.acc) out.acc = Math.round((2 + t * 1.2) * k.acc * gm * em);
+      if (k.eva) out.eva = Math.round((2 + t * 1.2) * k.eva * gm * em);
     }
     return out;
+  }
+  /** v4.1: 장착 장비의 명중/회피 보정 합계 (장신구) */
+  function equipAccEva(save) {
+    save = save || P.G; let acc = 0, eva = 0;
+    const eq = (save && save.equip) || {};
+    for (const slot of D.SLOT_KEYS) {
+      const it = eq[slot]; if (!it) continue;
+      const s = itemStats(it); acc += s.acc || 0; eva += s.eva || 0;
+    }
+    return { acc, eva };
   }
   function itemName(it) {
     const k = D.KINDS[it.kind] || D.KINDS.axe;
@@ -390,18 +419,43 @@
       if (hi != null && vec[hi] >= 5) mul *= 0.8;
     }
     const buffMul = 1 + 0.15 * (att.buff || 0);
-    const critRate = 0.06 + (att.critBonus || 0);
+    const critRate = 0.06 + (att.critBonus || 0) + (opts.critBonus || 0);
     const crit = Math.random() < critRate;
     let raw = att.atk * power * buffMul;
-    raw *= 450 / (450 + (crit ? 0 : def.def)); // 건강(DEF)은 크리티컬 시 무시
+    /* v4.1: 방어 돌파(ignoreDef)·배수의 진(def.defMul 0.65) 지원 */
+    const dDef = (opts.ignoreDef ? 0 : (def.def || 0)) * (def.defMul == null ? 1 : def.defMul);
+    raw *= 450 / (450 + (crit ? 0 : dDef)); // 건강(DEF)은 크리티컬 시 무시
     let dmg = raw * mul * rand(0.92, 1.08);
     if (crit) dmg *= 1.15;
-    if (def.guard) dmg *= 0.5;
+    if (def.guard && !opts.ignoreGuard) dmg *= 0.5;
     dmg = Math.max(1, Math.round(dmg));
     const relation = mul > 1.03 ? 1 : mul < 0.97 ? -1 : 0;
     let hitEl = null;
     for (let i = 0; i < 4; i++) if (vec[i] >= 5) hitEl = D.EL_ORDER[i];
     return { dmg, mul: round2(mul), relation, crit, hitEl };
+  }
+  /* =====================================================================
+     v4.1 명중(ACC) / 회피(EVA) 계산
+     · 기본 명중 88% (동레벨 일반전 ~82~94%)
+     · 순발력 차이: spdK = (공격 순발 − 방어 순발) / (공격 순발 + 방어 순발 + 1) × 0.28
+     · 레벨차 보정 ±5% · 무기 보정(도끼 0 / 창 +1 / 곤봉 +6 / 활 +2%)
+     · 펫·장비 보정: 순발에서 환산한 명중·회피 보정 차이
+     · 스킬 보정(일격필살 −10%) · 극단값 클램프 [55%, 98%]
+     ===================================================================== */
+  function accStat(u) { return clamp(Math.round(80 + (u.spd || 1) * 0.2), 80, 130); }
+  function evaStat(u) { return clamp(Math.round(5 + (u.spd || 1) * 0.15), 5, 40); }
+  function hitChance(att, def, opts) {
+    opts = opts || {};
+    const H = D.HIT_BALANCE;
+    const a = Math.max(1, att.spd || 1), d = Math.max(1, def.spd || 1);
+    const spdK = (a - d) / (a + d + 1);
+    let hit = H.base + spdK * H.spdK;
+    hit += clamp(((att.lv || 1) - (def.lv || 1)) * H.lvK, -H.lvCap, H.lvCap);
+    hit += (opts.weaponAcc || 0) / 100;
+    hit += ((accStat(att) - 100) * 0.30 - (evaStat(def) - 20) * 0.30) / 100;
+    hit += ((att.accBonus || 0) - (def.evaBonus || 0)) / 100;
+    hit += (opts.accMod || 0) / 100;
+    return clamp(hit, H.min, H.max);
   }
   /** 다굴(합동 공격) 보너스: N명이 같은 적을 같은 턴에 공격 */
   function dagulBonus(n) { return n >= 2 ? (D.DAGUL.bonus[Math.min(5, n)] || 1.45) : 1; }
@@ -437,16 +491,32 @@
       maxMp: 16 + lv * 3
     };
   }
+  /* v4.1: 레이드 보스 스탯 — 단계 Lv.1~50 에서 완만하게 성장 (체력 ×2.6 · 방어 ×1.15) */
+  const RAID_STAT_MUL = { hp: 2.6, atk: 1.05, def: 1.15, spd: 1.0 };
+  function raidBossStats(spId, lv) {
+    const s = enemyStats(spId, lv);
+    return {
+      maxHp: Math.round(s.maxHp * RAID_STAT_MUL.hp), atk: Math.round(s.atk * RAID_STAT_MUL.atk),
+      def: Math.round(s.def * RAID_STAT_MUL.def), spd: Math.max(1, Math.round(s.spd * RAID_STAT_MUL.spd)), maxMp: s.maxMp
+    };
+  }
+  /** v4.1: 금속 파편 보상 — 누적 데미지 비례 + 클리어 단계 보너스 */
+  function raidShardReward(stage, damage, cleared) {
+    const st = clamp(stage || 1, 1, D.RAID_MAX_STAGE);
+    const dmgPart = Math.floor((damage || 0) / 150 * (1 + 0.08 * st));
+    const clearPart = cleared ? Math.round(30 + st * 4) : 0;
+    return Math.max(1, dmgPart + clearPart);
+  }
 
   P.U = { $, $$, wait, clamp, rand, randInt, pick, round2, uid, esc, mulberry, hash2, weightedPick };
   P.M = {
     vecFromEl, spAttr, vecSum, attrSum, validAttr, vecString, domEl, elemRelMul, elemMul, attrMulTable,
-    wildMul, evoGrowthAdd, letterOfFactor, gradeOfAvg, gradeRank, gradeClass, avgRoll, growthValues, totalGrowth, growthCalc, rollGrowth, makePet,
+    wildMul, evoGrowthAdd, letterOfFactor, gradeOfAvg, gradeRank, gradeClass, avgRoll, growthValues, totalGrowth, growthCalc, rollGrowth, makePet, normExtraSkills,
     evoStage, evoName, evoMul, petStats, combatPower, petCorrections, petExpNeed, petRebirth, releaseValue, loyState,
-    itemStats, itemName, itemElText, craftGradeFromAvg,
+    itemStats, equipAccEva, itemName, itemElText, craftGradeFromAvg,
     heroExpNeed, heroBaseStats, heroStats, mountBonus, mountBonusStats, botStats, expLevelMul, rebirthExpMult, rebirthExpBuffPct, expGainMul,
     HERO_EXP_ANCHORS, anchorLerp, mountBonus,
-    captureChance, calcDamage, dagulBonus, withinDagulRange, disobeyChance, hpClass,
-    matGradeForLevel, enemyExp, enemyStones, enemyStats
+    captureChance, calcDamage, accStat, evaStat, hitChance, dagulBonus, withinDagulRange, disobeyChance, hpClass,
+    matGradeForLevel, enemyExp, enemyStones, enemyStats, raidBossStats, raidShardReward
   };
 })(window.PRIM = window.PRIM || {});

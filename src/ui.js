@@ -113,6 +113,7 @@
     setHudBar('#hud-hp', g.hp / st.maxHp, M.hpClass(g.hp, st.maxHp));
     setHudBar('#hud-mp', g.mp / st.maxMp, '');
     $('#hud-stones').textContent = g.stones;
+    const hsc = $('#hud-shards'); if (hsc) hsc.textContent = g.metalShards || 0;
     $('#btn-sound').textContent = P.audio && P.audio.isOn() ? '🔊' : '🔇';
     const def = (P.World.cur && P.World.cur.id === g.map) ? P.World.cur.def : D.MAPS[g.map];
     const hr = $('#hud-region'); hr.textContent = def.name; hr.classList.toggle('wild', !def.safe);
@@ -139,6 +140,7 @@
     setHudBar('#hud-mp', g.mp / st.maxMp, '');
     $('#hud-stones').textContent = g.stones;
     $('#hud-lure').textContent = (g.lureLeft || 0) > 0 ? g.lureLeft : (g.inv.lure || 0);
+    const hsc2 = $('#hud-shards'); if (hsc2) hsc2.textContent = g.metalShards || 0;
     updateFieldWood(null);
   }
 
@@ -416,6 +418,46 @@
     if (P.sfx) P.sfx.buff();
     return n;
   }
+  function presetEmpty(w) {
+    return !w || ((w.hp || 0) + (w.atk || 0) + (w.def || 0) + (w.spd || 0)) <= 0;
+  }
+  /** v4.1: 스탯 프리셋 전환 — 현재 총 가용 포인트(기존 투자합 + 남은 포인트)를 프리셋 비율로 즉시 재분배
+      heroStats · refreshHeroInBattle · updateHud · save 까지 한 번에 갱신 */
+  function reallocateToPreset(weights) {
+    const g = P.G; if (!g) return { ok: false, reason: '세이브가 없어요' };
+    if (presetEmpty(weights)) return { ok: false, reason: '먼저 현재 배분을 저장하거나 추천 빌드를 적용해 주세요' };
+    const total = (g.alloc.hp || 0) + (g.alloc.atk || 0) + (g.alloc.def || 0) + (g.alloc.spd || 0) + (g.statPts || 0);
+    if (total <= 0) return { ok: false, reason: '재분배할 스탯 포인트가 없어요' };
+    const beforeMax = M.heroStats(g).maxHp;
+    const order = [];
+    ['hp', 'atk', 'def', 'spd'].forEach(k => { for (let i = 0; i < Math.max(0, Math.round(weights[k] || 0)); i++) order.push(k); });
+    if (!order.length) return { ok: false, reason: '프리셋 비율이 비어 있어요' };
+    const next = { hp: 0, atk: 0, def: 0, spd: 0 };
+    for (let i = 0; i < total; i++) next[order[i % order.length]]++;
+    g.alloc = next; g.statPts = 0;
+    const afterMax = M.heroStats(g).maxHp;
+    /* 최대 HP 증가분은 현재 HP에도 반영하고, 줄어들면 상한으로 맞춤 */
+    if (afterMax > beforeMax) g.hp = Math.min(afterMax, Math.max(1, (g.hp || afterMax) + (afterMax - beforeMax)));
+    else g.hp = Math.max(1, Math.min(g.hp || afterMax, afterMax));
+    if (P.BT && P.BT.active && P.Battle && P.Battle.refreshHeroInBattle) P.Battle.refreshHeroInBattle();
+    Save.saveNow();
+    updateHud();
+    return { ok: true, total, alloc: next, maxHp: afterMax };
+  }
+  /** v4.1: 스탯 초기화 — 투자 포인트(alloc)를 전부 0으로 비우고 g.statPts로 100% 환급 (환생 계승·장비 보너스는 유지) */
+  function resetAllocatedStats() {
+    const g = P.G; if (!g) return { ok: false };
+    const back = (g.alloc.hp || 0) + (g.alloc.atk || 0) + (g.alloc.def || 0) + (g.alloc.spd || 0);
+    if (back <= 0) return { ok: false, back: 0 };
+    g.alloc = { hp: 0, atk: 0, def: 0, spd: 0 };
+    g.statPts = (g.statPts || 0) + back;
+    const st = M.heroStats(g);
+    if (g.hp > st.maxHp) g.hp = st.maxHp;
+    if (g.mp > st.maxMp) g.mp = st.maxMp;
+    if (P.BT && P.BT.active && P.Battle && P.Battle.refreshHeroInBattle) P.Battle.refreshHeroInBattle();
+    Save.saveNow(); updateHud();
+    return { ok: true, back, statPts: g.statPts };
+  }
   function openStatus() {
     openSheet((sheet, h) => {
       sheet.classList.add('sheet-v4');
@@ -447,7 +489,7 @@
                 <div class="stat-box"><small>순발력</small><b id="st-spd">${st.spd}</b></div>
                 <div class="stat-box"><small>최대 HP</small><b id="st-maxhp">${st.maxHp}</b></div>
               </div>
-              <div class="sa-pts"><span>남은 스탯 포인트</span><b id="st-pts">${g.statPts} P</b></div>
+              <div class="sa-pts"><span>남은 스탯 포인트${(P.BT && P.BT.active) ? ' <b style="color:#b23a22">⚔ 전투 중 — 투자 즉시 반영!</b>' : ''}</span><b id="st-pts">${g.statPts} P</b></div>
               <div class="sa-wrap">
                 ${STAT_DEFS.map(s => `<div class="sa-row">
                   <div class="sa-ic">${s.ic}</div>
@@ -460,6 +502,7 @@
                 ${[1, 2, 3, 4].map(n => `<button class="sp-slot ${pslot === n ? 'on' : ''}" data-pslot="${n}">${n}</button>`).join('')}
                 <button class="btn btn-primary sm" data-papply>적용</button>
                 <button class="btn btn-ghost sm" data-psave>💾 저장</button>
+                <button class="btn btn-ghost sm" data-sreset title="투자한 스탯을 모두 0으로 초기화하고 남은 스탯 포인트로 100% 환급">초기화</button>
                 <button class="btn sm auto-toggle ${g.autoStat ? 'btn-primary' : 'btn-ghost'}" data-autostat title="레벨업·환생 후 남은 스탯 포인트를 현재 프리셋 비율대로 자동 분배">${g.autoStat ? '⚡ 자동 분배 ON' : '자동 분배 OFF'}</button>
       </div>
               <div class="cs-preset-desc">[${pslot}] 가중치 — 체 ${presets[pslot].hp} · 완 ${presets[pslot].atk} · 건 ${presets[pslot].def} · 순 ${presets[pslot].spd}</div>
@@ -535,20 +578,53 @@
         on('[data-rb]', () => { h.close(); openFromDock('status', openRebirth); });
         $$('[data-rtab]', sheet).forEach(b => b.onclick = () => { rtab = b.dataset.rtab; if (P.sfx) P.sfx.click(); draw(); });
         $$('[data-sidetab]', sheet).forEach(b => b.onclick = () => { stab = b.dataset.sidetab; if (P.sfx) P.sfx.click(); draw(); });
-        $$('[data-stat]', sheet).forEach(b => b.onclick = () => { if (addStat(b.dataset.stat, 1)) { if (P.sfx) P.sfx.click(); Save.autosave(); updateHud(); draw(); } });
-        $$('[data-sp]', sheet).forEach(b => b.onclick = () => { const pre = D.STAT_PRESETS.find(p => p.id === b.dataset.sp); if (!pre) return; applyStatPreset(pre); Save.autosave(); updateHud(); draw(); toast(`${pre.name} 배분 완료!`); });
-        $$('[data-pslot]', sheet).forEach(b => b.onclick = () => { pslot = +b.dataset.pslot; g.activePreset = pslot; Save.autosave(); if (P.sfx) P.sfx.click(); draw(); });
+        const syncHero = () => { if (P.BT && P.BT.active && P.Battle && P.Battle.refreshHeroInBattle) P.Battle.refreshHeroInBattle(); };
+        $$('[data-stat]', sheet).forEach(b => b.onclick = () => { if (addStat(b.dataset.stat, 1)) { if (P.sfx) P.sfx.click(); Save.autosave(); syncHero(); updateHud(); draw(); } });
+        $$('[data-sp]', sheet).forEach(b => b.onclick = () => { const pre = D.STAT_PRESETS.find(p => p.id === b.dataset.sp); if (!pre) return; applyStatPreset(pre); Save.autosave(); syncHero(); updateHud(); draw(); toast(`${pre.name} 배분 완료!`); });
+        $$('[data-pslot]', sheet).forEach(b => b.onclick = () => {
+          pslot = +b.dataset.pslot; g.activePreset = pslot;
+          /* v4.1: 프리셋 클릭 즉시 전환 — 총 가용 포인트(투자합+남은 포인트)를 해당 비율로 재분배
+             단, 아직 한 포인트도 투자하지 않은 새 캐릭터(alloc 합 0)는 슬롯 선택만 하고 [적용]을 기다린다 */
+          const w = (g.statPresets || {})[pslot];
+          const allocSum = (g.alloc.hp || 0) + (g.alloc.atk || 0) + (g.alloc.def || 0) + (g.alloc.spd || 0);
+          if (allocSum <= 0) {
+            Save.autosave(); if (P.sfx) P.sfx.click(); draw();
+            toast(presetEmpty(w) ? '먼저 현재 배분을 저장하거나 추천 빌드를 적용해 주세요' : `프리셋 [${pslot}] 선택 — [적용]을 누르면 남은 ${g.statPts || 0}P를 이 비율로 배분해요`, 2000);
+            return;
+          }
+          if (presetEmpty(w)) { Save.autosave(); if (P.sfx) P.sfx.deny(); toast('먼저 현재 배분을 저장하거나 추천 빌드를 적용해 주세요'); draw(); return; }
+          const res = reallocateToPreset(w);
+          if (!res.ok) { if (P.sfx) P.sfx.deny(); toast(res.reason); draw(); return; }
+          if (P.sfx) P.sfx.buff();
+          toast(`🔄 프리셋 [${pslot}] 전환 — 총 ${res.total}P 재분배! (체${res.alloc.hp}·완${res.alloc.atk}·건${res.alloc.def}·순${res.alloc.spd})`, 2200);
+          draw();
+        });
         on('[data-autostat]', () => {
           g.autoStat = !g.autoStat; let spent = 0;
           if (g.autoStat) spent = Save.autoSpendStats(g);
-          g.activePreset = pslot; Save.autosave(); if (P.sfx) P.sfx.buff(); updateHud(); draw();
+          g.activePreset = pslot; Save.autosave(); if (P.sfx) P.sfx.buff(); syncHero(); updateHud(); draw();
           toast(g.autoStat ? `⚡ 레벨업 자동 분배 ON — 프리셋 [${pslot}] 비율로 자동 분배${spent ? ` (남은 ${spent}P 즉시 배분)` : ''}` : '⟲ 레벨업 자동 분배 OFF');
         });
         on('[data-psave]', () => { g.statPresets[pslot] = statWeightsFromAlloc(g.alloc); Save.saveNow(); if (P.sfx) P.sfx.coin(); draw(); toast(`💾 프리셋 [${pslot}]에 현재 배분 저장!`); });
+        on('[data-sreset]', async () => {
+          const back = (g.alloc.hp || 0) + (g.alloc.atk || 0) + (g.alloc.def || 0) + (g.alloc.spd || 0);
+          if (back <= 0) { if (P.sfx) P.sfx.deny(); toast('초기화할 투자 스탯이 없어요'); return; }
+          const ok = await confirmSheet({ title: '스탯 초기화', body: `투자한 스탯 <b>${back} P</b>를 모두 0으로 비우고 <b>남은 스탯 포인트</b>로 100% 환급해요.<br>· 체력/완력/건강/스피드 투자 → 0<br>· 환생 계승 스탯·장비 보너스는 그대로 유지` , ok: `초기화 (+${back}P 환급)`, cancel: '취소' });
+          if (!ok) return;
+          const res = resetAllocatedStats();
+          if (!res.ok) return;
+          if (P.sfx) P.sfx.buff();
+          toast(`스탯 포인트 ${res.back}P가 초기화되었습니다! (남은 포인트 ${res.statPts}P)`, 2400);
+          draw();
+        });
         on('[data-papply]', () => {
           const w = g.statPresets[pslot]; if (!w) return;
-          if (g.statPts <= 0) { toast(`남은 스탯 포인트가 없어요 — 프리셋 [${pslot}] 가중치(체${w.hp}·완${w.atk}·건${w.def}·순${w.spd})는 저장돼 있어요`); return; }
-          const n = applyPresetWeights(w); Save.autosave(); updateHud(); draw(); toast(`프리셋 [${pslot}] 적용 — ${n}포인트 배분!`);
+          /* v4.1: [적용]은 남은 포인트가 0이어도 총 투자 포인트를 프리셋 비율로 즉시 재분배 */
+          if (presetEmpty(w)) { if (P.sfx) P.sfx.deny(); toast('먼저 현재 배분을 저장하거나 추천 빌드를 적용해 주세요'); return; }
+          g.activePreset = pslot;
+          const res = reallocateToPreset(w);
+          if (!res.ok) { if (P.sfx) P.sfx.deny(); toast(res.reason); return; }
+          syncHero(); updateHud(); draw(); toast(`프리셋 [${pslot}] 적용 — 총 ${res.total}P 재분배! (체${res.alloc.hp}·완${res.alloc.atk}·건${res.alloc.def}·순${res.alloc.spd})`, 2200);
         });
         $$('[data-look]', sheet).forEach(b => b.onclick = () => { g.cfg.look = b.dataset.look; Save.autosave(); if (P.sfx) P.sfx.click(); draw(); });
         on('[data-wings]', () => { g.flags.wings = !g.flags.wings; Save.autosave(); if (P.sfx) P.sfx.click(); draw(); });
@@ -566,6 +642,8 @@
     if (s.hp) parts.push(`HP +${s.hp}`);
     if (s.spd) parts.push(`순발 +${s.spd}`);
     if (s.mp) parts.push(`MP +${s.mp}`);
+    if (s.acc) parts.push(`명중 +${s.acc}%`);
+    if (s.eva) parts.push(`회피 +${s.eva}%`);
     return parts.join(' · ');
   }
   function gearCardHtml(it, actionsHtml) {
@@ -935,12 +1013,59 @@
       draw();
     });
   }
-  function findPet(id) { const g = P.G; return g.party.find(p => p.id === id) || g.box.find(p => p.id === id) || null; }
+  function findPet(id) { const g = P.G; return g.party.find(p => p.id === id) || g.box.find(p => p.id === id) || (g.accountBox || []).find(p => p.id === id) || null; }
   function allPets(g) { return (g.party || []).concat(g.box || []); }
+  /** v4.1: 펫 위치 판별 — party(파티) / box(우리·창고) / account(계정창고) */
+  function petLoc(g, id) {
+    if ((g.party || []).some(p => p.id === id)) return 'party';
+    if ((g.box || []).some(p => p.id === id)) return 'box';
+    if ((g.accountBox || []).some(p => p.id === id)) return 'account';
+    return 'none';
+  }
   function petRoleBadge(g, pet) {
     if (g.riding === pet.id) return '<span class="pvb ride">탑승</span>';
     if ((g.lineup || []).some(l => l.t === 'pet' && l.id === pet.id)) return '<span class="pvb fight">전투</span>';
+    if ((g.accountBox || []).some(p => p.id === pet.id)) return '<span class="pvb rest">계정</span>';
     return '<span class="pvb rest">휴식</span>';
+  }
+  /** v4.1: 펫 이동 (파티 ↔ 창고(box) ↔ 계정창고(accountBox)) — 예외 처리 포함 */
+  function movePetLocation(petId, target) {
+    const g = P.G; if (!g) return { ok: false, reason: '세이브가 없어요' };
+    if (!Array.isArray(g.accountBox)) g.accountBox = [];
+    const pet = findPet(petId); if (!pet) return { ok: false, reason: '펫을 찾을 수 없어요' };
+    const from = petLoc(g, petId);
+    if (from === target) return { ok: false, reason: '이미 그곳에 있어요' };
+    if (target === 'party') {
+      if (g.party.length >= D.PARTY_MAX) return { ok: false, reason: `파티는 ${D.PARTY_MAX}마리까지예요 — 파티가 가득 차 못 꺼냈어요` };
+    }
+    if (target === 'box') {
+      if (from === 'party' && g.party.length <= 1) return { ok: false, reason: '파티에는 최소 1마리가 있어야 해요 — 마지막 출격 펫은 보관할 수 없어요' };
+      if (g.box.length >= D.BOX_MAX) return { ok: false, reason: `창고가 가득 찼어요 (${g.box.length}/${D.BOX_MAX})` };
+    }
+    if (target === 'account') {
+      if (from === 'party' && g.party.length <= 1) return { ok: false, reason: '파티에는 최소 1마리가 있어야 해요 — 마지막 출격 펫은 보관할 수 없어요' };
+      if (g.accountBox.length >= D.ACCOUNT_BOX_MAX) return { ok: false, reason: `계정창고가 가득 찼어요 (${g.accountBox.length}/${D.ACCOUNT_BOX_MAX})` };
+    }
+    const notes = [];
+    /* 탑승 중인 펫이면 자동 탑승 해제 */
+    if (g.riding === petId) { g.riding = null; notes.push('🐎 탑승 중이던 펫이라 탑승을 자동 해제했어요'); }
+    /* 파티/창고/계정으로 옮길 때 출전 슬롯 정리 */
+    if (target !== 'party') {
+      const wasLine = (g.lineup || []).some(l => l.t === 'pet' && l.id === petId);
+      if (wasLine) {
+        g.lineup = g.lineup.filter(l => !(l.t === 'pet' && l.id === petId));
+        const restPets = (g.lineup || []).filter(l => l.t === 'pet').length;
+        notes.push(restPets ? '출전 슬롯에서 빠졌어요' : '출전 슬롯에서 빠졌어요 — 다른 펫을 출전시켜 주세요');
+      }
+    }
+    if (from === 'party') g.party = g.party.filter(p => p.id !== petId);
+    else if (from === 'box') g.box = g.box.filter(p => p.id !== petId);
+    else if (from === 'account') g.accountBox = g.accountBox.filter(p => p.id !== petId);
+    if (target === 'party') g.party.push(pet);
+    else if (target === 'box') g.box.push(pet);
+    else if (target === 'account') g.accountBox.push(pet);
+    Save.saveNow();
+    return { ok: true, from, to: target, notes };
   }
   /** v4.0: 1탭 탑승/해제 — 탑승 학습(ride>0)을 마친 파티 펫을 주인공과 일체화 */
   function toggleRidePet(pet) {
@@ -964,9 +1089,11 @@
   function openPetDetail(id, onChanged) {
     openSheet((sheet, h) => {
       sheet.classList.add('sheet-v4');
-      let curId = id, rtab = 'skill', stab = 'pet';
+      let curId = id, rtab = 'skill', stab = 'pet', exSlot = 0;
       const draw = () => {
         const g = P.G; const pet = findPet(curId); if (!pet) { h.close(); return; }
+        /* v4.1: 전투 중(⚔ bt-pet 버튼) 열면 정보 조회 전용 — 전투 배열을 깨뜨리는 변경만 가드 */
+        const inBattle = !!(P.BT && P.BT.active);
         const sp = D.SPECIES[pet.sp]; const st = M.petStats(pet); const stg = M.evoStage(pet.lv);
         const inParty = g.party.some(p => p.id === curId);
         const isRiding = g.riding === curId;
@@ -979,9 +1106,13 @@
         const corr = M.petCorrections(pet);
         const cplv = pet.caughtLv || 1;
         const caughtBadge = cplv <= 1 ? '<span class="pvb baby">★ 1렙 육성</span>' : `<span class="pvb wild">야생 포획 · Lv.${cplv}</span>`;
+        const exList = M.normExtraSkills(pet.extraSkills);
         const nextExp = pet.lv >= D.maxPetLv(pet) ? 'MAX' : M.petExpNeed(pet.lv);
         const fam = D.FAMILIES[sp.family || 'classic'] || D.FAMILIES.classic;
-        const pets = stab === 'storage' ? (g.box || []) : allPets(g);
+        const loc = petLoc(g, curId);
+        const stoneN = P.Raid ? P.Raid.stoneCount(g) : 0;
+        const canAwaken = stoneN > 0 && (pet.awaken || 0) < D.MAX_AWAKEN;
+        const pets = stab === 'storage' ? (g.box || []) : stab === 'account' ? (g.accountBox || []) : allPets(g);
         const listHtml = pets.map(p => {
           const psp = D.SPECIES[p.sp]; const pst = M.petStats(p);
           return `<button class="pv-card ${p.id === curId ? 'on' : ''}" data-pid="${p.id}">
@@ -993,6 +1124,17 @@
         const attrSegs = [0, 1, 2, 3].map(i => { const n = attr[i] || 0; return n ? `<i class="${D.EL_ORDER[i]}" style="flex:${n}">${n >= 3 ? n : ''}</i>` : ''; }).join('');
         const skillHtml = `<div class="pv-skill"><div class="sk-n">✨ ${sp.skill.name}<span>MP ${sp.skill.mp}</span></div><div class="sk-d">${sp.skill.desc}</div></div>
           <div class="pv-skill-meta">${elChip(sp.el)} ${sp.role} · ${fam.icon} ${fam.name}</div>
+          <div class="pv-extra">
+            <div class="pv-extra-head">🏷 공용 습득 스킬 슬롯 <small>${exList.length}/${D.EXTRA_SKILL_SLOTS} · 슬롯을 클릭하고 스킬을 누르면 1탭 교체!</small></div>
+            <div class="ex-slots">${[0, 1].map(k => `<button class="ex-slot ${exSlot === k ? 'sel' : ''} ${exList[k] ? '' : 'empty'}" data-exslot="${k}"><em>슬롯 ${k + 1}</em><b>${exList[k] ? esc(exList[k]) : '비어 있음'}</b></button>`).join('')}</div>
+            <div class="ex-list">${D.COMMON_SKILL_ORDER.map(nm => {
+              const cs = D.COMMON_SKILLS[nm]; const at = exList.indexOf(nm);
+              return `<button class="ex-card ${at >= 0 ? 'on' : ''}" data-exsk="${esc(nm)}">
+                <div class="ex-n">${cs.icon} ${esc(nm)} <em>MP ${cs.mp}</em>${at >= 0 ? `<span class="tag green">슬롯 ${at + 1}</span>` : ''}</div>
+                <div class="ex-d">${esc(cs.desc)}</div></button>`;
+            }).join('')}</div>
+            <div class="hint-card">💡 장착한 공용 스킬은 전투의 <b>펫 명령 창</b>과 <b>기능 → 전투설정 → 펫의 행동</b> 드롭다운에 자동으로 연동돼요.</div>
+          </div>
           <div class="pv-paw">🐾</div>`;
         const corrHtml = `<div class="pv-corr-grid">
             <span>명중 <b>+${corr.hit}%</b></span><span>회피 <b>+${corr.eva}%</b></span>
@@ -1004,11 +1146,11 @@
         const rideHtml = `<div class="pv-ride-box">
             <div class="hint-card">탑승 시 필드 이동속도 UP + 주인공 <b>+ATK/+DEF/+SPD/+HP</b> (기본 4%×단계 + 탑승 펫 스탯 10%×단계).<br>탑승 중인 펫은 전투에서 <b>주인공과 일체화</b>되어 앞열에 중복 출전하지 않고, 주인공 피격의 25%를 대신 나눠 받습니다.</div>
             <div class="pv-ride-now">${isRiding ? `🐎 <b>${esc(sp.name)}</b> 탑승 중 (Lv.${pet.ride})` : '현재 탑승하지 않음'}</div>
-            <button class="btn ${isRiding ? 'btn-ghost' : 'btn-primary'} btn-xl" data-ride-toggle>${isRiding ? '🚫 탑승 해제' : (pet.ride > 0 ? '🐎 1탭 탑승' : '탑승 학습 필요')}</button>
+            <button class="btn ${isRiding ? 'btn-ghost' : 'btn-primary'} btn-xl" data-ride-toggle ${inBattle ? 'disabled' : ''}>${isRiding ? '🚫 탑승 해제' : (pet.ride > 0 ? '🐎 1탭 탑승' : '탑승 학습 필요')}</button>
             <div class="hint-card">${nextRide ? `다음 학습: <b>${nextRide.name}</b> — Lv.${nextRide.lv} 이상 · 🪨 ${rideCost}${g.flags.doc_ride ? ' (희귀 탑승 문서 -30%)' : ''}` : '최고 단계 탑승 완료!'}</div>
             <div class="barn-actions">
-              <button class="btn btn-primary" data-act="ridelearn" ${nextRide && pet.lv >= nextRide.lv && g.stones >= rideCost ? '' : 'disabled'}>${nextRide ? `탑승 학습 Lv.${pet.ride + 1} (🪨 ${rideCost})` : '탑승 MAX'}</button>
-              <button class="btn btn-ghost" data-act="move">${inParty ? '📦 우리로 보내기' : '🏕 파티에 넣기'}</button>
+              <button class="btn btn-primary" data-act="ridelearn" ${(!inBattle && nextRide && pet.lv >= nextRide.lv && g.stones >= rideCost) ? '' : 'disabled'}>${nextRide ? `탑승 학습 Lv.${pet.ride + 1} (🪨 ${rideCost})` : '탑승 MAX'}</button>
+              <button class="btn btn-ghost" data-act="move" ${inBattle ? 'disabled' : ''}>${inParty ? '📦 우리로 보내기' : '🏕 파티에 넣기'}</button>
             </div>
           </div>`;
         const effectHtml = `<div class="hint-card">${sp.tint ? '이 펫은 색조 변형 이펙트가 적용돼 있어요.' : '기본 색감 이펙트.'}<br>진화: ${M.evoName(stg)} (Lv.${pet.lv}) · ${pet.rb ? `반로환동 ${pet.rb}회` : '반로환동 0회'}</div>
@@ -1018,11 +1160,11 @@
         sheet.innerHTML = `<div class="sheet-head"><h3>🐾 펫정보 <span style="font-size:13px">${esc(sp.name)} Lv.${pet.lv}</span> ${gb(pet.grade, 'md')}</h3><button class="sheet-x" data-x>✕</button></div>
           <div class="v4-main">
             <div class="v4-content pv-grid">
-              <div class="pv-left">${listHtml}</div>
+              <div class="pv-left">${listHtml}${stab === 'account' ? `<div class="pv-sub">📦 우리 창고에서 옮기기</div>${(g.box || []).map(p => { const psp = D.SPECIES[p.sp]; return `<button class="pv-card acc-src" data-accfrom="${p.id}"><div class="pv-card-top"><b>${esc(psp.name)}</b></div><div class="pv-card-mid"><span>Lv ${p.lv}</span>${gb(p.grade)}</div></button>`; }).join('') || '<div class="dc-empty">창고에 펫이 없어요</div>'}` : ''}</div>
               <div class="pv-center">
                 <div class="pv-namebar"><img src="${sp.img}" class="mini ${sp.tint ? 'tinted' : ''}" style="--tint:${sp.tint || 'none'}" alt=""> <b>${esc(sp.name)}</b>${isRiding ? '<span class="pv-lock">🔒🐎</span>' : ''}</div>
                 <div class="pv-portrait ${stg}"><img src="${sp.img}" class="${sp.tint ? 'tinted' : ''}" style="--tint:${sp.tint || 'none'}" alt=""><i class="pv-shadow"></i></div>
-                <div class="pv-badges">${caughtBadge} ${elChip(sp.el)} <span class="tag">${sp.role}</span>${pet.rb ? `<span class="tag purple">반로환동 ${pet.rb}회</span>` : ''}${isRiding ? '<span class="tag green">🐎 탑승 중</span>' : ''}</div>
+                <div class="pv-badges">${caughtBadge} ${elChip(sp.el)} <span class="tag">${sp.role}</span>${pet.rb ? `<span class="tag purple">반로환동 ${pet.rb}회</span>` : ''}${pet.awaken ? `<span class="tag gold">✦ 각성 ${pet.awaken}/${D.MAX_AWAKEN}</span>` : ''}${isRiding ? '<span class="tag green">🐎 탑승 중</span>' : ''}${loc === 'box' ? '<span class="tag">📦 창고</span>' : loc === 'account' ? '<span class="tag">🗄 계정창고</span>' : ''}</div>
                 <div class="pv-stats">
                   <div class="pvs-row"><span>경험치</span><b>${pet.exp || 0}</b></div>
                   <div class="pvs-row"><span>NEXT</span><b>${nextExp}</b></div>
@@ -1043,11 +1185,16 @@
                   <div class="pvt-row grade"><span>성장률 등급</span>${gb(gc.grade, 'md')}<em>${cplv <= 1 ? '★ 1렙 육성 100%' : '야생 포획 ×' + gc.wildMul.toFixed(2)}</em></div>
                 </div>
                 <div class="pv-actions">
+                  ${loc === 'party' ? `<button class="btn btn-primary sm" data-act="toBox" ${inBattle ? 'disabled' : ''}>📦 창고로 보관</button>` : ''}
+                  ${loc === 'box' ? `<button class="btn btn-primary sm" data-act="toParty" ${inBattle ? 'disabled' : ''}>🏕 파티로 꺼내기</button><button class="btn btn-ghost sm" data-act="toAccount" ${inBattle ? 'disabled' : ''}>🗄 계정창고로</button>` : ''}
+                  ${loc === 'account' ? `<button class="btn btn-primary sm" data-act="toBoxFromAcc" ${inBattle ? 'disabled' : ''}>📦 우리 창고로 꺼내기</button>` : ''}
+                  <button class="btn btn-ghost sm" data-act="awaken" ${canAwaken ? '' : 'disabled'}>✦ 각성 (각성석 ${stoneN})</button>
                   <button class="btn btn-ghost sm" data-act="reset" ${(pet.bonus || 0) > 0 ? '' : 'disabled'}>초기화</button>
-                  <button class="btn btn-ghost sm" data-act="release">버리기</button>
+                  <button class="btn btn-ghost sm" data-act="release" ${inBattle ? 'disabled' : ''}>버리기</button>
                   <button class="btn btn-ghost sm" data-act="apple" ${canApple ? '' : 'disabled'}>🍎 성장 열매 (${g.inv.apple || 0})</button>
-                  <button class="btn btn-ghost sm" data-act="rebirth" ${canRebirth && g.stones >= D.PET_REBIRTH_COST ? '' : 'disabled'}>🌀 펫 환생 (🪨 ${D.PET_REBIRTH_COST})</button>
+                  <button class="btn btn-ghost sm" data-act="rebirth" ${(!inBattle && canRebirth && g.stones >= D.PET_REBIRTH_COST) ? '' : 'disabled'}>🌀 펫 환생 (🪨 ${D.PET_REBIRTH_COST})</button>
                 </div>
+                ${inBattle ? '<div class="hint-card" style="margin-top:4px">⚔ <b>전투 중 정보 조회 모드</b> — 출격 교체·창고 이동·버리기·탑승·환생은 <b>전투 종료 후</b> 가능해요. (공용 스킬 교체·각성·능력치 확인은 가능)</div>' : ''}
               </div>
               <div class="pv-right">
                 <div class="pv-rtabs">
@@ -1070,13 +1217,39 @@
         $$('[data-rtab], [data-prtab]', sheet).forEach(b => b.onclick = () => { rtab = b.dataset.rtab || b.dataset.prtab; if (P.sfx) P.sfx.click(); draw(); });
         $$('[data-sidetab]', sheet).forEach(b => b.onclick = () => {
           const t = b.dataset.sidetab;
-          if (t === 'account') { toast('계정 창고는 준비 중이에요'); return; }
-          stab = t; if (P.sfx) P.sfx.click(); draw();
+          if (t === 'account' && !Array.isArray(P.G.accountBox)) P.G.accountBox = [];
+          if (t !== stab) {
+            stab = t;
+            /* 탭의 목록에 현재 펫이 없으면 첫 번째 펫으로 자동 선택 */
+            const arr = t === 'storage' ? (P.G.box || []) : t === 'account' ? (P.G.accountBox || []) : null;
+            if (arr && arr.length && !arr.some(p => p.id === curId)) curId = arr[0].id;
+          }
+          if (P.sfx) P.sfx.click(); draw();
+        });
+        $$('[data-accfrom]', sheet).forEach(b => b.onclick = () => { curId = b.dataset.accfrom; if (P.sfx) P.sfx.click(); draw(); });
+        /* v4.1: 공용 습득 스킬 슬롯 — 슬롯 선택 후 스킬 클릭 1탭 장착/교체 */
+        $$('[data-exslot]', sheet).forEach(b => b.onclick = () => { exSlot = +b.dataset.exslot; if (P.sfx) P.sfx.click(); draw(); });
+        $$('[data-exsk]', sheet).forEach(b => b.onclick = () => {
+          const nm = b.dataset.exsk; if (!D.COMMON_SKILLS[nm]) return;
+          const p2 = findPet(curId); if (!p2) return;
+          const arr = [null, null];
+          M.normExtraSkills(p2.extraSkills).forEach((n, i) => { if (i < D.EXTRA_SKILL_SLOTS) arr[i] = n; });
+          if (arr[exSlot] === nm) arr[exSlot] = null; /* 같은 슬롯 재클릭 → 해제 */
+          else { const other = arr.indexOf(nm); if (other >= 0) arr[other] = arr[exSlot]; arr[exSlot] = nm; }
+          const outEx = []; arr.forEach(v => { if (v && outEx.indexOf(v) < 0 && D.COMMON_SKILLS[v]) outEx.push(v); });
+          p2.extraSkills = outEx;
+          Save.saveNow(); if (P.sfx) P.sfx.buff();
+          toast(`🏷 ${D.SPECIES[p2.sp].name} 공용 슬롯: ${outEx.length ? outEx.join(' / ') : '비어 있음'}`, 2200);
+          draw(); if (onChanged) onChanged();
         });
         const rt = sheet.querySelector('[data-ride-toggle]');
-        if (rt) rt.onclick = () => { if (toggleRidePet(pet)) { draw(); if (onChanged) onChanged(); } };
+        if (rt) rt.onclick = () => { if (inBattle) { if (P.sfx) P.sfx.deny(); toast('⚔ 전투 중에는 전투 종료 후 가능해요'); return; } if (toggleRidePet(pet)) { draw(); if (onChanged) onChanged(); } };
         $$('[data-act]', sheet).forEach(b => b.onclick = async () => {
           const act = b.dataset.act; const g2 = P.G; const pet2 = findPet(curId); if (!pet2) return;
+          /* v4.1: 전투 중 전투 배열을 바꾸는 동작 가드 */
+          if ((P.BT && P.BT.active) && ['toBox', 'toParty', 'toAccount', 'toBoxFromAcc', 'move', 'release', 'rebirth', 'ridelearn'].indexOf(act) >= 0) {
+            if (P.sfx) P.sfx.deny(); toast('⚔ 전투 중에는 전투 종료 후 가능해요'); return;
+          }
           const sp2 = D.SPECIES[pet2.sp];
           const inP2 = g2.party.some(p => p.id === curId);
           if (act === 'feed') {
@@ -1107,7 +1280,31 @@
             Save.saveNow(); if (P.sfx) P.sfx.rebirth(); updateHud();
             openCaptureResult(reborn, idxP >= 0 ? 'party' : 'box');
             draw(); if (onChanged) onChanged();
+          } else if (act === 'toBox' || act === 'toParty' || act === 'toAccount' || act === 'toBoxFromAcc') {
+            const target = act === 'toBox' ? 'box' : act === 'toParty' ? 'party' : act === 'toAccount' ? 'account' : 'box';
+            const res = movePetLocation(curId, target);
+            if (!res.ok) { if (P.sfx) P.sfx.deny(); toast(res.reason || '이동할 수 없어요'); return; }
+            if (P.sfx) P.sfx.click();
+            const destTxt = target === 'box' ? `📦 창고 (${g2.box.length}/${D.BOX_MAX})` : target === 'party' ? `🏕 파티 (${g2.party.length}/${D.PARTY_MAX})` : `🗄 계정창고 (${(g2.accountBox || []).length}/${D.ACCOUNT_BOX_MAX})`;
+            toast(`${sp2.name} → ${destTxt}${res.notes.length ? ' · ' + res.notes.join(' · ') : ''}`, 2600);
+            updateHud(); draw(); if (onChanged) onChanged();
+          } else if (act === 'awaken') {
+            const res = P.Raid ? P.Raid.awakenPet(g2, pet2) : { ok: false, error: '레이드를 이용할 수 없어요' };
+            if (!res.ok) { if (P.sfx) P.sfx.deny(); toast(res.error || '각성할 수 없어요'); return; }
+            if (P.sfx) P.sfx.buff();
+            const stAw = M.petStats(pet2);
+            pet2.hp = Math.min(stAw.maxHp, Math.max(pet2.hp || 0, stAw.maxHp));
+            toast(`✦ ${sp2.name} 각성 ${res.awaken}/${D.MAX_AWAKEN}! (${res.stoneName} 사용 · 스탯 +3%)`, 2400);
+            draw(); if (onChanged) onChanged();
           } else if (act === 'move') {
+            /* 탑승 탭의 버튼도 같은 이동 로직 사용 */
+            const to = inP2 ? 'box' : 'party';
+            const res = movePetLocation(curId, to);
+            if (!res.ok) { if (P.sfx) P.sfx.deny(); toast(res.reason || '이동할 수 없어요'); return; }
+            if (P.sfx) P.sfx.click();
+            toast(`${sp2.name} → ${to === 'box' ? `📦 창고 (${g2.box.length}/${D.BOX_MAX})` : `🏕 파티 (${g2.party.length}/${D.PARTY_MAX})`}${res.notes.length ? ' · ' + res.notes.join(' · ') : ''}`, 2600);
+            updateHud(); draw(); if (onChanged) onChanged(); 
+          } else if (act === 'move_old_unused') {
             if (inP2) {
               if (g2.party.length <= 1) { toast('파티에는 최소 1마리가 있어야 해요'); return; }
               g2.party = g2.party.filter(x => x.id !== curId); g2.box.push(pet2);
@@ -1132,6 +1329,15 @@
       };
       draw();
     });
+  }
+
+  /** v4.1: 전투 중 하단 바 [페트] 버튼 — 출전 중인 펫(없으면 파티 첫 펫)의 페트정보를 전투를 중단하지 않고 연다 */
+  function openBattlePet() {
+    const g = P.G; if (!g) return;
+    const l = (g.lineup || []).find(x => x.t === 'pet' && findPet(x.id));
+    const id = l ? l.id : (g.party[0] && g.party[0].id);
+    if (!id) { toast('표시할 펫이 없어요'); return; }
+    openPetDetail(id);
   }
 
   /* ---------------- 환생 제단 (정령왕) — v4.0 퀘스트라인 환생 비율 + 환포 보너스 ---------------- */
@@ -1555,10 +1761,17 @@
                 <small>조건 ${z.lv}레벨 · ★Lv.1 출현 ↑</small></button>`;
             }).join('')}</div>`;
         } else {
+          /* v4.1: 환생 이동 탭 아래에 레이드 허브 입구 연동 */
+          P.Raid && P.Raid.resetDaily(g);
+          const curRaid = D.RAID_BOSSES.find(b => b.id === (P.Raid ? P.Raid.currentBoss(g) : 'tyrant'));
           content = `<div class="warp-grid">${D.REBIRTH_CAVES.map(c => {
             const ok = g.lv >= c.lv && (!c.rbMin || g.rb >= c.rbMin);
             return `<button class="warp-card ${ok ? '' : 'locked'}" data-rbcave="${c.id}"><b>&lt; ${c.icon} ${esc(c.name)} &gt;</b><small>조건 ${c.lv}레벨${c.rbMin ? ` · ${c.rbMin}환생 이상` : ''}${ok ? '' : ' · 🔒'}</small></button>`;
-          }).join('')}</div>`;
+          }).join('')}</div>
+            <div class="raid-warp-entry">
+              <div class="hint-card">⚔ <b>레이드</b> — 거대 기계 보스 5종 (Lv.1~${D.RAID_MAX_STAGE})<br>현재 발견 보스: <b>${esc(curRaid ? curRaid.name : D.RAID_BOSSES[0].name)}</b> · 🔩 금속 파편 <b>${g.metalShards || 0}</b></div>
+              <button class="warp-card raid-warp-btn" data-raidhub><b>⚔ 레이드 허브 · 금속 파편 상점</b><small>일일 무료 도전 1회 · 원터치 도전 · 보상 교환</small></button>
+            </div>`;
         }
         sheet.innerHTML = `<div class="sheet-head"><h3>🧭 위치이동 <span style="font-size:13px">워프</span></h3><button class="sheet-x" data-x>✕</button></div>
           <div class="v4-main">
@@ -1597,9 +1810,91 @@
           if (g.lv < c.lv || (c.rbMin && g.rb < c.rbMin)) { toast(`조건 미달 — Lv.${c.lv}${c.rbMin ? ` · ${c.rbMin}환생 이상` : ''}`); if (P.sfx) P.sfx.deny(); return; }
           doSheetWarp(h, c.map, { x: c.at[0] * P.World.TILE, y: c.at[1] * P.World.TILE });
         });
+        $$('[data-raidhub]', sheet).forEach(b => b.onclick = () => { h.close(); if (P.sfx) P.sfx.click(); openRaidHub(); });
       };
       draw();
     });
+  }
+
+  /* =====================================================================
+     v4.1 레이드 허브 · 금속 파편 상점
+     ===================================================================== */
+  function openRaidHub() {
+    openSheet((sheet, h) => {
+      sheet.classList.add('sheet-v4');
+      const draw = () => {
+        const g = P.G; if (!P.Raid) return;
+        const raid = P.Raid.resetDaily(g);
+        const curBossId = P.Raid.currentBoss(g);
+        const freeLeft = Math.max(0, D.RAID_DAILY_FREE - raid.freeUsed);
+        const cards = D.RAID_BOSSES.map((b, i) => {
+          const sp = D.SPECIES[b.sp]; const st = P.Raid.bossState(g, b.id); const un = P.Raid.unlocked(g, b.id);
+          const cc = P.Raid.canChallenge(g, b.id);
+          const prev = i > 0 ? D.RAID_BOSSES[i - 1] : null;
+          return `<div class="raid-card ${un ? '' : 'locked'} ${b.id === curBossId ? 'cur' : ''}" data-raidboss="${b.id}">
+            <div class="raid-art"><img src="${sp.img}" alt="" class="${sp.tint ? 'tinted' : ''}" style="--tint:${sp.tint || 'none'}"></div>
+            <div class="raid-main">
+              <div class="raid-name"><b>${esc(b.name)}</b> <span class="el-chip sm ${b.el}">${D.ELS[b.el].name}</span> <span class="tag">${esc(b.role)}</span>${b.id === curBossId ? '<span class="tag gold">현재 발견 보스</span>' : ''}</div>
+              <div class="raid-sub">${esc(b.tag)} · <b>Lv.${st.stage} / ${D.RAID_MAX_STAGE}</b> · 누적 데미지 <b>${st.totalDamage.toLocaleString()}</b> · 클리어 ${st.cleared}회</div>
+              <div class="raid-focus">${un ? '드롭: ' + esc(b.focus) : `🔒 ${prev ? esc(prev.name) + ' 클리어 시 발견' : ''}`}</div>
+            </div>
+            <div class="raid-act"><button class="btn btn-primary sm" data-raidgo="${b.id}" ${un && cc.ok ? '' : 'disabled'}>${un ? (cc.free ? '⚔ 무료 도전' : `⚔ 도전 (🍖 ${cc.cost})`) : '🔒 잠김'}</button></div>
+          </div>`;
+        }).join('');
+        sheet.innerHTML = `<div class="sheet-head"><h3>⚔ 레이드 <span style="font-size:13px">거대 기계 보스</span></h3>
+          <span class="stone-chip shard-chip">🔩 <b id="raid-shards">${g.metalShards || 0}</b></span>
+          <button class="btn btn-primary sm" data-raidshop>🔩 레이드 상점</button>
+          <button class="sheet-x" data-x>✕</button></div>
+          <div class="v4-content raid-content">
+            <div class="raid-summary">
+              <div class="raid-sum"><small>금속 파편</small><b>🔩 ${g.metalShards || 0}</b></div>
+              <div class="raid-sum"><small>오늘 무료 도전</small><b>${freeLeft > 0 ? '🎫 1회 남음' : `사용 완료 · 🍖 ${D.RAID_EXTRA_COST}개/회`}</b></div>
+              <div class="raid-sum"><small>보유 고기</small><b>🍖 ${g.inv.meat || 0}</b></div>
+              <div class="raid-sum"><small>영혼 조각 · 각성석</small><b>✨ ${g.inv.soulShard || 0} · 💠 ${P.Raid.stoneCount(g)}</b></div>
+            </div>
+            <div class="hint-card">보스마다 <b>Lv.1~${D.RAID_MAX_STAGE}</b> 단계가 있고 클리어할수록 다음 단계로 올라가요. 누적 데미지와 클리어 단계에 따라 <b>🔩 금속 파편</b>을 지급하고 레이드 상점에서 <b>전설/수호 펫 알 · 각성석 · 고등급 장비 · 포획/성장 열매</b>로 교환할 수 있어요.<br>일일 무료 도전 <b>${D.RAID_DAILY_FREE}회</b> 후에는 <b>구운 고기 ${D.RAID_EXTRA_COST}개</b>를 소모해요.</div>
+            <div class="raid-list">${cards}</div>
+          </div>`;
+        sheet.querySelector('[data-x]').onclick = () => h.close();
+        sheet.querySelector('[data-raidshop]').onclick = () => { if (P.sfx) P.sfx.click(); openRaidShop(() => { if (!h.closed) draw(); }); };
+        $$('[data-raidgo]', sheet).forEach(b => b.onclick = () => {
+          if (P.sfx) P.sfx.click();
+          if (P.app.autoHunt) P.Battle.setAutoHunt(false);
+          P.Battle.startRaidBattle(b.dataset.raidgo);
+        });
+      };
+      draw();
+    });
+  }
+  function openRaidShop(after) {
+    openSheet((sheet, h) => {
+      sheet.classList.add('sheet-v4');
+      const draw = () => {
+        const g = P.G; if (!P.Raid) return; P.Raid.ensure(g);
+        const items = D.RAID_SHOP.map(it => `<div class="shop-row raid-item" data-shopid="${it.id}">
+          <div class="ri-ic">${it.ic}</div>
+          <div class="ri-main"><b>${esc(it.name)}</b><small>${esc(it.desc)}</small></div>
+          <button class="btn ${g.metalShards >= it.cost ? 'btn-primary' : 'btn-ghost'} sm" data-buy="${it.id}" ${g.metalShards >= it.cost ? '' : 'disabled'}>🔩 ${it.cost}</button>
+        </div>`).join('');
+        sheet.innerHTML = `<div class="sheet-head"><h3>🔩 레이드 상점 <span style="font-size:13px">금속 파편</span></h3><span class="stone-chip shard-chip">🔩 <b id="shop-shards">${g.metalShards || 0}</b></span><button class="sheet-x" data-x>✕</button></div>
+          <div class="v4-content raid-content">
+            <div class="hint-card">레이드에서 모은 <b>🔩 금속 파편</b>으로 전설/수호 펫 알 · <b>각성석</b>(펫 각성 +3% 스탯) · 고등급 장비 · 포획/성장 열매를 교환해요. 각성석은 <b>펫정보 → ✦ 각성</b> 버튼으로 사용!</div>
+            <div class="raid-shop-list">${items}</div>
+          </div>`;
+        sheet.querySelector('[data-x]').onclick = () => h.close();
+        $$('[data-buy]', sheet).forEach(b => b.onclick = () => {
+          const res = P.Raid.buy(P.G, b.dataset.buy);
+          if (!res.ok) { if (P.sfx) P.sfx.deny(); toast(res.error || '교환할 수 없어요'); return; }
+          if (P.sfx) P.sfx.coin();
+          let msg = '교환 완료!';
+          if (res.kind === 'egg') msg = `🥚 ${res.name} 부화! ${res.pet.grade}등급 · ${res.where === 'party' ? '파티 합류' : '우리(창고)로'}`;
+          else if (res.kind === 'gear') msg = `⚔ ${res.item.name} (${res.item.grade}) 획득 — 인벤토리로!`;
+          else { const it = D.RAID_SHOP_MAP[b.dataset.buy]; msg = `${it.ic} ${it.name} 교환 완료!`; }
+          toast(msg, 2400); updateHud(); draw(); if (after) after();
+        });
+      };
+      draw();
+    }, { onClose: () => { if (after) after(); } });
   }
 
   /* ---------------- 설정 (사운드 · JSON 백업 · 슬롯) ---------------- */
@@ -1692,10 +1987,17 @@
       const draw = () => {
         let body = '';
         if (tab === 'base') {
+          /* v4.1: 장착된 공용 습득 스킬을 펫의 행동 드롭다운에 자동 연동 */
+          const eqEx = [];
+          allPets(P.G).concat(P.G.accountBox || []).forEach(p => (p.extraSkills || []).forEach(n => { if (D.COMMON_SKILLS[n] && eqEx.indexOf(n) < 0) eqEx.push(n); }));
+          const petOpts = [['skill', '고유 스킬'], ['attack', '일반 공격']].concat(eqEx.map(n => ['ex:' + n, `${n} (공용)`]));
+          /* 저장된 값이 아직 옵션에 없으면(미장착 스킬) 표시용으로 추가 */
+          [bs().petFirst, bs().petNormal].forEach(v => { if (typeof v === 'string' && v.indexOf('ex:') === 0 && !petOpts.some(o => o[0] === v) && D.COMMON_SKILLS[v.slice(3)]) petOpts.push([v, `${v.slice(3)} (공용 · 미장착)`]); });
           body = `<div class="bs-sec">나의행동</div>
             <div class="bs-line"><span class="bs-k">첫턴행동</span>${sel('heroFirst', [['spell', '주술 사용'], ['attack', '일반 공격'], ['guard', '방어']])}<span class="bs-k">일반행동</span>${sel('heroNormal', [['spell', '주술 사용'], ['attack', '일반 공격']])}</div>
             <div class="bs-sec">펫의행동</div>
-            <div class="bs-line"><span class="bs-k">첫턴행동</span>${sel('petFirst', [['skill', '배수의 진(스킬)'], ['attack', '일반 공격']])}<span class="bs-k">일반행동</span>${sel('petNormal', [['skill', '스킬 사용'], ['attack', '일반 공격']])}</div>
+            <div class="bs-line"><span class="bs-k">첫턴행동</span>${sel('petFirst', petOpts)}<span class="bs-k">일반행동</span>${sel('petNormal', petOpts)}</div>
+            <div class="hint-card">💡 펫의 행동에 <b>공용 습득 스킬</b>(배수의 진 · 3단 공격 · 일격필살 · 충성 수호 · 치유 호흡 · 방어 돌파)을 고르면 그 스킬을 우선 사용해요. 펫정보 → <b>페트의 기술</b> 탭에서 2칸 슬롯을 1탭으로 교체할 수 있어요.</div>
             <div class="bs-sec">체력설정</div>
             <div class="bs-line">${chk('hpSpell', '주술 사용')}${pct('hpSpellPct')}${chk('hpPet', '페트')}${pct('hpPetPct')}</div>
             <div class="bs-line">${chk('hpItem', '아이템')}${pct('hpItemPct')}</div>
@@ -1715,7 +2017,10 @@
           body = `<div class="bs-sec">페트설정</div>
             <div class="bs-line">${chk('petLvOn', '레벨 조건')}${lvnum('petLvMax')}<span class="bs-hint">이하의 적만 포획 대상</span></div>
             <div class="bs-line">${chk('petCapture', '펫 포획 모드')}</div>
-            <div class="hint-card">ON이면 <b>AI모드 / 제자리 자동사냥</b>에서도 레벨 조건 이하의 적을 때려죽이지 않고 <b>주인공이 올가미를 자동 투척</b>합니다.<br>· 포획 성공 시 <b>★ 1렙 육성</b> 배지(성장 100%) / 레벨 조건 미달은 <b>야생 포획</b>(0.86~0.92)<br>· 올가미가 없거나 가방이 가득 차면 자동으로 일반 공격으로 전환됩니다.</div>
+            <div class="bs-sec">펫잡러 자동화</div>
+            <div class="bs-line"><button class="bs-chk ${bs().petCapFlee ? 'on' : ''}" data-bs-petflee>${bs().petCapFlee ? '✔' : ''}</button><span class="bs-label">1레벨 없으면 자동 도망</span><span class="bs-hint">펫 포획 모드 ON일 때 · 보스/레이드/퀘스트 전투는 제외</span></div>
+            <div class="bs-line"><span class="bs-k">목표 등급 미만 자동 방생</span>${sel('petKeepGrade', D.PET_KEEP_GRADES)}<span class="bs-hint">포획 직후 즉시 방생</span></div>
+            <div class="hint-card">ON이면 <b>AI모드 / 제자리 자동사냥</b>에서도 레벨 조건 이하의 적을 때려죽이지 않고 <b>주인공이 올가미를 자동 투척</b>합니다.<br>· 포획 성공 시 <b>★ 1렙 육성</b> 배지(성장 100%) / 레벨 조건 미달은 <b>야생 포획</b>(0.86~0.92)<br>· <b>1레벨 없으면 자동 도망</b>: 적 중 Lv.1이 0마리면 전투 없이 즉시 이탈 — 제자리 자동사냥과 결합하면 1렙 탐색이 빠르게 반복됩니다!<br>· <b>목표 등급 미만 자동 방생</b>: 설정 등급보다 낮은 펫은 파티/창고에 넣지 않고 즉시 방생(해당 석기 환급 + 로그·토스트)!<br>· 올가미가 없거나 가방이 가득 차면 자동으로 일반 공격으로 전환됩니다.</div>
             <div class="bs-line"><span class="bs-k">현재 올가미</span><b>🪢 ${(P.G.inv.lasso || 0) + (P.G.inv.lasso2 || 0) + (P.G.inv.lasso3 || 0)}개</b><span class="bs-k">파티/우리</span><b>${P.G.party.length}/${D.PARTY_MAX} · ${P.G.box.length}/${D.BOX_MAX}</b></div>`;
         }
         sheet.innerHTML = `<div class="sheet-head"><h3>⚔️ 전투설정</h3><button class="sheet-x" data-x>✕</button></div>
@@ -1730,6 +2035,7 @@
         sheet.querySelector('[data-x]').onclick = () => h.close();
         $$('[data-bstab]', sheet).forEach(b => b.onclick = () => { tab = b.dataset.bstab; if (P.sfx) P.sfx.click(); draw(); });
         $$('[data-bs-chk]', sheet).forEach(b => b.onclick = () => { const k = b.dataset.bsChk; bs()[k] = !bs()[k]; Save.autosave(); if (P.sfx) P.sfx.click(); draw(); });
+        $$('[data-bs-petflee]', sheet).forEach(b => b.onclick = () => { bs().petCapFlee = !bs().petCapFlee; Save.autosave(); if (P.sfx) P.sfx.click(); draw(); });
         $$('[data-bs-sel]', sheet).forEach(s => s.onchange = () => { bs()[s.dataset.bsSel] = s.value; Save.autosave(); if (P.sfx) P.sfx.click(); });
         $$('[data-bs-inc]', sheet).forEach(b => b.onclick = () => {
           const k = b.dataset.bsInc, step = +b.dataset.step || 5, max = b.dataset.max != null ? +b.dataset.max : 100;
@@ -1773,6 +2079,7 @@
     if (id === 'autohunt') { if (P.BT && P.BT.active) toast('전투 바의 제자리 버튼을 눌러 주세요'); else P.Battle.toggleAutoHunt(); return; }
     if (id === 'autoquest') { if (P.Quest) P.Quest.toggleAuto(); return; }
     if (id === 'bots') { openBots(); return; }
+    if (id === 'raid') { openRaidHub(); return; }
     if (id === 'save') { Save.saveNow(); toast('💾 저장 완료!'); if (P.sfx) P.sfx.coin(); return; }
   }
 
@@ -2031,6 +2338,7 @@
     fullHeal, openHealer, openShop, openStatus, openGear, openCraft, openKeeper, openPetDetail, openCaptureResult, growthBlockHtml,
     openRebirth, doRebirth, rebirthRequirement, openQuests, openMail, openBots, openDex, openBigMap, drawBigMap, openWarp, openSettings, useLure,
     openBattleSettings, openQuickMenu, closeQuickMenu, quickAction, openRebirthCalc, rbCalcRows, openQuestLine, toggleRidePet,
+    openRaidHub, openRaidShop, movePetLocation, petLoc, openBattlePet, reallocateToPreset, resetAllocatedStats,
     classicSim, classicSimCharacter, distributeByWeight, rebirthPoints,
     activeDockTab, openFromDock, refreshDock,
     findPet, itemStats: M.itemStats, itemStatHtml, gearCardHtml, recipeAvailable

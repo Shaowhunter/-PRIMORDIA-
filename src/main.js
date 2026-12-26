@@ -76,6 +76,7 @@
     $('#minimap').addEventListener('click', () => { if (P.sfx) P.sfx.click(); P.UI.openFromDock('map', P.UI.openBigMap); });
     $('#btn-lure').onclick = () => { P.UI.useLure(); };
     $('#btn-warp').onclick = () => { if (P.sfx) P.sfx.click(); P.UI.openFromDock('map', P.UI.openWarp); };
+    const bRaid = $('#btn-raid'); if (bRaid) bRaid.onclick = () => { if (P.sfx) P.sfx.click(); P.UI.openRaidHub(); };
     $('#btn-auto').onclick = () => { P.Battle.toggleAuto(); };
     bindDock();
     bindQuickMenu();
@@ -89,7 +90,7 @@
     const f1 = $('#fw-func'), f2 = $('#bt-func');
     if (f1) f1.onclick = open;
     if (f2) f2.onclick = open;
-    U.$$('.qm-btn').forEach(b => b.onclick = () => { if (P.UI.quickAction) P.UI.quickAction(b.dataset.qm); });
+    U.$$('.qm-btn, .qm-extra').forEach(b => b.onclick = () => { if (P.UI.quickAction) P.UI.quickAction(b.dataset.qm); });
     const stop = $('#aq-stop');
     if (stop) stop.onclick = () => { if (P.Quest) P.Quest.stop(); };
     document.addEventListener('pointerdown', e => {
