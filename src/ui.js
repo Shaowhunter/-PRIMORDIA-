@@ -672,7 +672,7 @@
         const items = g.items || [];
         const bagItems = items.filter(it => (it.bag || 1) === bag);
         const cells = [];
-        for (let i = 0; i < 15; i++) {
+        for (let i = 0; i < D.BAG_SIZE; i++) {
           const it = bagItems[i];
           if (!it) { cells.push('<div class="inv-cell empty"></div>'); continue; }
           const k = D.KINDS[it.kind] || D.KINDS.axe;
@@ -715,8 +715,9 @@
                 <div class="inv-rtop">
                   <button class="inv-tab ${totem ? 'on' : ''}" data-totem>토템</button>
                   <div class="inv-bags">
-                    ${[1, 2, 3].map(n => `<button class="inv-tab ${bag === n && !totem ? 'on' : ''}" data-bag="${n}">${n}번 가방 (${items.filter(it => (it.bag || 1) === n).length})</button>`).join('')}
+                    ${Array.from({ length: D.BAG_COUNT }, (_, k) => k + 1).map(n => `<button class="inv-tab ${bag === n && !totem ? 'on' : ''}" data-bag="${n}">${n}번 가방 (${items.filter(it => (it.bag || 1) === n).length}/${D.BAG_SIZE})</button>`).join('')}
                   </div>
+                  <span class="inv-cap">장비 ${items.length}/${D.BAG_SIZE * D.BAG_COUNT}</span>
                 </div>
                 ${totem ? totemHtml : `<div class="inv-grid5">${cells.join('')}</div>`}
                 <div class="inv-btm">
@@ -752,9 +753,9 @@
             if (ga !== gb) return ga - gb;
             return (b.tier || 1) - (a.tier || 1);
           });
-          g2.items.forEach((it, i) => { it.bag = Math.floor(i / 15) + 1; });
+          g2.items.forEach((it, i) => { it.bag = Math.min(D.BAG_COUNT, Math.floor(i / D.BAG_SIZE) + 1); });
           Save.saveNow(); if (P.sfx) P.sfx.craft(); draw();
-          toast(`🧹 가방 정리 완료! 가방 3개에 고르게 담았어요 (${g2.items.length}개)`);
+          toast(`🧹 가방 정리 완료! 가방 ${D.BAG_COUNT}개(가방당 ${D.BAG_SIZE}칸)에 고르게 담았어요 (${g2.items.length}개)`);
         };
         sheet.querySelector('[data-dump]').onclick = () => {
           const g2 = P.G; let n = 0, stones = 0;
@@ -1114,6 +1115,10 @@
         const stoneN = P.Raid ? P.Raid.stoneCount(g) : 0;
         const canAwaken = stoneN > 0 && (pet.awaken || 0) < D.MAX_AWAKEN;
         const pets = stab === 'storage' ? (g.box || []) : stab === 'account' ? (g.accountBox || []) : allPets(g);
+        /* v4.2.3: 목록 상단에 정확한 보관 칸수 표시 (우리 100칸 · 계정창고 100칸) */
+        const listHead = stab === 'storage' ? `<div class="pv-sub">📦 창고 ${(g.box || []).length}/${D.BOX_MAX}</div>`
+          : stab === 'account' ? `<div class="pv-sub">🗄 계정창고 ${(g.accountBox || []).length}/${D.ACCOUNT_BOX_MAX}</div>`
+          : `<div class="pv-sub">🐾 파티 ${g.party.length}/${D.PARTY_MAX} · 우리 ${g.box.length}/${D.BOX_MAX}</div>`;
         const listHtml = pets.map(p => {
           const psp = D.SPECIES[p.sp]; const pst = M.petStats(p);
           return `<button class="pv-card ${p.id === curId ? 'on' : ''}" data-pid="${p.id}">
@@ -1161,7 +1166,7 @@
         sheet.innerHTML = `<div class="sheet-head"><h3>🐾 펫정보 <span style="font-size:13px">${esc(sp.name)} Lv.${pet.lv}</span> ${gb(pet.grade, 'md')}</h3><button class="sheet-x" data-x>✕</button></div>
           <div class="v4-main">
             <div class="v4-content pv-grid">
-              <div class="pv-left">${listHtml}${stab === 'account' ? `<div class="pv-sub">📦 우리 창고에서 옮기기</div>${(g.box || []).map(p => { const psp = D.SPECIES[p.sp]; return `<button class="pv-card acc-src" data-accfrom="${p.id}"><div class="pv-card-top"><b>${esc(psp.name)}</b></div><div class="pv-card-mid"><span>Lv ${p.lv}</span>${gb(p.grade)}</div></button>`; }).join('') || '<div class="dc-empty">창고에 펫이 없어요</div>'}` : ''}</div>
+              <div class="pv-left${(pets.length + (stab === 'account' ? (g.box || []).length + 1 : 1)) > 4 ? ' scroll' : ''}">${listHead}${listHtml}${stab === 'account' ? `<div class="pv-sub">📦 우리 창고에서 옮기기 (${g.box.length}/${D.BOX_MAX})</div>${(g.box || []).map(p => { const psp = D.SPECIES[p.sp]; return `<button class="pv-card acc-src" data-accfrom="${p.id}"><div class="pv-card-top"><b>${esc(psp.name)}</b></div><div class="pv-card-mid"><span>Lv ${p.lv}</span>${gb(p.grade)}</div></button>`; }).join('') || '<div class="dc-empty">창고에 펫이 없어요</div>'}` : ''}</div>
               <div class="pv-center">
                 <div class="pv-namebar"><img src="${sp.img}" class="mini ${sp.tint ? 'tinted' : ''}" style="--tint:${sp.tint || 'none'}" alt=""> <b>${esc(sp.name)}</b>${isRiding ? '<span class="pv-lock">🔒🐎</span>' : ''}</div>
                 <div class="pv-portrait ${stg}"><img src="${sp.img}" class="${sp.tint ? 'tinted' : ''}" style="--tint:${sp.tint || 'none'}" alt=""><i class="pv-shadow"></i></div>
@@ -2173,7 +2178,8 @@
             <div class="bs-sec">부활설정</div>
             <div class="bs-line">${chk('reviveSpell', '주술 사용')}${chk('reviveItem', '아이템')}</div>
             <div class="bs-sec">기력설정</div>
-            <div class="bs-line">${chk('mpItem', '아이템')}${pct('mpItemPct')}${chk('mpRecover', '기력량')}${pct('mpRecoverPct')}</div>`;
+            <div class="bs-line">${chk('mpItem', '아이템')}${pct('mpItemPct')}${chk('mpRecover', '기력량')}${pct('mpRecoverPct')}</div>
+            <div class="hint-card">💡 <b>기력(MP) 설정</b> — <b>아이템 %</b> 이하이면 보유한 <b>기력열매</b>(MP +25)를 사용해요.<br>· <b>기력량 %</b> 이하이면 전투 중 <b>자동 기력 회복</b> — 기력열매가 있으면 열매로, 없으면 <b>방어 태세</b>(피해 -50% · MP +30%)로 회복해요 (AI모드·제자리 자동사냥 포함 · 로그 ‘💧 기력 자동 회복’).</div>`;
         } else if (tab === 'other') {
           body = `<div class="bs-sec">기타설정</div>
             <div class="bs-line">${chk('otherSpell', '주술 사용')}${pct('otherSpellPct')}</div>

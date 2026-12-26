@@ -17,7 +17,8 @@
     /* v4.1 레이드 · 명중/빗나감 · 스킬 발동 기록 */
     raid: null, missLog: [], bowLog: [], lastBow: null, skillLog: [], lastSkill: null,
     discarded: [], autoFleeLog: [], lastAutoFlee: null, heroSync: null,
-    /* v4.2.2 */ autoHealLog: [], lastAutoHeal: null, lastCapPlan: null
+    /* v4.2.2 */ autoHealLog: [], lastAutoHeal: null, lastCapPlan: null,
+    /* v4.2.3 */ mpRecoverLog: [], lastMpRecover: null, mpRecoverStreak: 0
   };
   let WIPE_BUSY = false;
   let autoTimer = null;
@@ -313,6 +314,7 @@
     BT.itemPick = null; BT.result = null; BT.motionLog = []; BT.lastMotion = null; BT.lastFx = null;
     BT.missLog = []; BT.bowLog = []; BT.lastBow = null; BT.skillLog = []; BT.lastSkill = null;
     BT.discarded = []; BT.heroSync = null;
+    BT.mpRecoverLog = []; BT.lastMpRecover = null; BT.mpRecoverStreak = 0;
     BT.raid = cfg.raid ? { bossId: cfg.raid.bossId, stage: cfg.raid.stage, damage: 0 } : null;
     BT.phase = 'intro'; BT.panel = 'main'; BT.busy = true; BT.active = true;
     BT.speed = cfg.quest ? 3 : clamp(g.cfg.speed || 1, 1, 3);
@@ -468,6 +470,8 @@
       autoTimer = setTimeout(() => {
         try {
           if (!BT.active || BT.phase !== 'input' || BT.cur !== u || BT.autoAtk !== true) return;
+          /* v4.2.3 자동공격 모드에서도 주인공 기력량 % 이하이면 자동 기력 회복 */
+          if (u.isHero) { const mpRec = autoMpRecoverCmd(u, bsCfg(), P.G); if (mpRec) { commitCmd(mpRec); return; } }
           const t = focusEnemy();
           commitCmd(t ? { type: 'attack', target: t.uid } : { type: 'guard' });
         } catch (e) { recoverBattleError(e); }
@@ -492,6 +496,62 @@
     if (!g.cfg) g.cfg = {};
     if (!g.cfg.bs) g.cfg.bs = Object.assign({}, D.BATTLE_SETTINGS_DEFAULT);
     return g.cfg.bs;
+  }
+  /* =====================================================================
+     v4.2.3 기본설정 → 기력설정 (`mpRecover` / `mpRecoverPct`) — 전투 중 자동 기력 회복
+     · 자동 전투(AI모드·자동공격·제자리 자동사냥)에서 주인공의 기력(MP) 비율이
+       `mpRecoverPct`% 이하가 되면 자동 회복 명령을 수행한다.
+     · 회복 수단은 게임에 이미 있는 기력 회복 수단을 그대로 쓴다:
+       ① 보유한 '기력열매'(MP +25) → ② 없으면 '방어 태세'(피해 -50% · MP +30%)
+     · 연속 회복으로도 기준 %를 못 넘으면 스로틀 경고 후 일반 행동으로 폴백 (턴 낭비 방지)
+     · OFF면 기존 동작 그대로
+     ===================================================================== */
+  const MP_RECOVER_MAX_STREAK = 2;
+  let lastMpRecoverToast = 0;
+  let lastMpRecoverWarn = 0;
+  function mpRecoverPctOf(bs) {
+    const v = (bs && bs.mpRecoverPct != null && !isNaN(+bs.mpRecoverPct)) ? +bs.mpRecoverPct : 25;
+    return clamp(v, 0, 100) / 100;
+  }
+  function autoMpRecoverCmd(u, bs, g) {
+    if (!u || !u.isHero || !bs || !bs.mpRecover) return null;
+    if (!(u.maxMp > 0) || u.mp >= u.maxMp) return null;
+    const pct = mpRecoverPctOf(bs);
+    if (pct <= 0) return null;
+    if (u.mp / u.maxMp > pct + 1e-9) { BT.mpRecoverStreak = 0; return null; }
+    /* 연속 시도 상한: 이미 2턴 연속 회복해도 기준 %를 못 넘었으면 경고 후 일반 행동으로 폴백 */
+    if ((BT.mpRecoverStreak || 0) >= MP_RECOVER_MAX_STREAK) {
+      const now = Date.now();
+      if (now - lastMpRecoverWarn > 2000) {
+        lastMpRecoverWarn = now;
+        if (P.UI && P.UI.toast) P.UI.toast(`💧 기력 자동 회복이 기준(${Math.round(pct * 100)}%)을 넘지 못해 일반 행동으로 전환했어요`, 2400);
+      }
+      BT.mpRecoverStreak = 0;
+      return null;
+    }
+    if ((g.inv.mpfruit || 0) > 0) return { type: 'item', item: 'mpfruit', target: u.uid, autoMpRecover: true };
+    return { type: 'guard', autoMpRecover: true };
+  }
+  /** 자동 기력 회복 1회 기록 — 로그 · 토스트(`💧 기력 자동 회복`) · 상태바(HUD·유닛) · g.mp 즉시 반영 */
+  function recordMpRecover(u, method, before, after) {
+    try {
+      const gain = Math.max(0, after - before);
+      const bs = bsCfg();
+      const rec = { t: Date.now(), round: BT.round, method, mpBefore: before, mpAfter: after, gain, maxMp: u.maxMp,
+        pct: Math.round(mpRecoverPctOf(bs) * 100), name: u.name };
+      BT.mpRecoverLog = BT.mpRecoverLog || []; BT.mpRecoverLog.push(rec); if (BT.mpRecoverLog.length > 80) BT.mpRecoverLog.shift();
+      BT.lastMpRecover = rec;
+      BT.mpRecoverStreak = (BT.mpRecoverStreak || 0) + 1;
+      if (u.isHero) P.G.mp = u.mp;
+      refreshUnit(u);
+      if (P.UI && P.UI.updateHud) P.UI.updateHud();
+      if (BT.phase === 'input' && !BT.busy) renderPanel();
+      const msg = method === 'mpfruit' ? `💧 기력 자동 회복: 기력열매 사용 (MP +${gain})` : `💧 기력 자동 회복: 방어 태세 (MP +${gain})`;
+      setLog(msg);
+      const now = Date.now();
+      if (now - lastMpRecoverToast > 1500) { lastMpRecoverToast = now; if (P.UI && P.UI.toast) P.UI.toast(msg, 2200); }
+      return rec;
+    } catch (e) { return null; }
   }
   /* v4.2.2: 펫 포획 모드 대상 우선순위 — 퀘스트 대상 > Lv.1 베이비 > 낮은 레벨 > 체력 비율 낮은 순 */
   function captureEligible() {
@@ -604,6 +664,9 @@
       if (bs.hpSpell && sp && sp.kind === 'heal' && lowAlly && lowAlly.hp / lowAlly.maxHp <= (bs.hpSpellPct || 55) / 100 && u.mp >= sp.mp) return { type: 'spell', spellId: sp.id };
       if (bs.hpItem && hpPct <= (bs.hpItemPct || 50) / 100 && (g.inv.meat || 0) > 0) return { type: 'item', item: 'meat', target: (lowAlly || u).uid };
       if (bs.mpItem && u.mp / u.maxMp <= (bs.mpItemPct || 30) / 100 && (g.inv.mpfruit || 0) > 0) return { type: 'item', item: 'mpfruit', target: u.uid };
+      /* v4.2.3 기력설정: 기력이 기력량 % 이하 → 기력열매(MP +25) 또는 방어 태세(MP +30%)로 자동 회복 */
+      const mpRec = autoMpRecoverCmd(u, bs, g);
+      if (mpRec) return mpRec;
       /* v4.2.2 포획 확률을 올리기 위해 안전하게 대상 체력 깎기 */
       if (plan && plan.mode === 'weaken') return { type: 'attack', target: ct.uid };
       /* 나의행동: 첫턴 / 일반 설정 */
@@ -1328,7 +1391,7 @@
     if (u.el$) setTimeout(() => { if (u.el$) u.el$.classList.remove('acting'); }, 320 / BT.speed);
     await bsleep(620);
   }
-  async function resolveGuard(u, silent) {
+  async function resolveGuard(u, silent, cmd) {
     u.guard = true;
     const gain = Math.ceil(u.maxMp * 0.3);
     const before = u.mp; u.mp = Math.min(u.maxMp, u.mp + gain);
@@ -1338,6 +1401,8 @@
     spawnFx(u, 'guard', { scale: 1.15 });
     floatNum(u, '+' + (u.mp - before) + ' MP', 'mp', '방어 태세');
     sparks(u, '#9fd3ff', silent ? 3 : 7); refreshUnit(u);
+    /* v4.2.3 기력설정 자동 회복으로 선택된 방어 태세 → 로그·토스트·상태바 반영 */
+    if (cmd && cmd.autoMpRecover) recordMpRecover(u, 'guard', before, u.mp);
     await bsleep(silent ? 260 : 460);
   }
   async function resolveItem(u, cmd) {
@@ -1357,6 +1422,11 @@
       setLog(`${u.name}이(가) ${t.name}에게 기력열매를 먹였다! (MP +${t.mp - before})`);
       if (P.sfx) P.sfx.buff();
       floatNum(t, '+' + (t.mp - before) + ' MP', 'mp', '기력열매'); sparks(t, '#8fd3ff');
+      refreshUnit(t);
+      /* v4.2.3 기력설정 자동 회복으로 선택된 기력열매 → 로그·토스트·상태바 반영 */
+      if (cmd && cmd.autoMpRecover) recordMpRecover(t, 'mpfruit', before, t.mp);
+      await bsleep(560);
+      return;
     }
     refreshUnit(t);
     await bsleep(560);
@@ -1575,7 +1645,7 @@
       } else if (a.cmd.type === 'item') {
         await resolveItem(u, a.cmd);
       } else if (a.cmd.type === 'guard') {
-        await resolveGuard(u);
+        await resolveGuard(u, false, a.cmd);
       } else if (a.cmd.type === 'flee') {
         await resolveFlee(u);
         if (!BT.active) return;
@@ -1691,7 +1761,7 @@
      · otherMpRecover 기력회복 X% — 기력(MP)이 X%보다 적으면 X%까지 회복
      · autoMeat 고기 자동 사용    — 체력이 가득 찰 때까지 구운 고기 자동 사용
      · dropAllMeat 고기 모두 버리기 — 전투 후 남은 구운 고기 전부 버림
-     · autoStack 템 자동 겹치기    — 장비 가방이 15칸을 넘치면 빈 가방으로 자동 정리
+     · autoStack 템 자동 겹치기    — 장비 가방(D.BAG_SIZE칸)을 넘치면 빈 가방으로 자동 정리
      ===================================================================== */
   let lastAutoHealToast = 0;
   function autoHealToast(msg) {
@@ -1781,7 +1851,9 @@
       /* 6) 템 자동 겹치기 — 장비 가방이 15칸을 넘치면 빈 가방으로 자동 정리 */
       if (bs.autoStack) {
         const its = g.items || [];
-        const over = [1, 2, 3].some(b => its.filter(it => (it.bag || 1) === b).length > 15);
+        /* v4.2.3: 확장된 가방 상수(D.BAG_SIZE × D.BAG_COUNT = 3×30 = 90칸)를 그대로 참조 */
+        const over = Array.from({ length: D.BAG_COUNT }, (_, k) => k + 1).some(b => its.filter(it => (it.bag || 1) === b).length > D.BAG_SIZE)
+          || its.some(it => (it.bag || 1) < 1 || (it.bag || 1) > D.BAG_COUNT);
         if (over) {
           its.sort((a, b) => {
             const sa = D.SLOT_KEYS.indexOf(a.slot), sb = D.SLOT_KEYS.indexOf(b.slot);
@@ -1790,7 +1862,7 @@
             if (ga !== gb) return ga - gb;
             return (b.tier || 1) - (a.tier || 1);
           });
-          its.forEach((it, i) => { it.bag = Math.floor(i / 15) + 1; });
+          its.forEach((it, i) => { it.bag = Math.min(D.BAG_COUNT, Math.floor(i / D.BAG_SIZE) + 1); });
           rec.parts.push(`🎒 장비 가방 자동 정리(${its.length}개)`);
         }
       }
@@ -2063,7 +2135,7 @@
     BT, startEncounter, startBattle, startQuestBattle, startRaidBattle, abortBattle, rollEnemies, autoCommand, enemyCmd, computeOrder,
     cycleSpeed, syncSpeedUi, syncAutoUi, syncAutoAtkUi, syncHuntUi, syncPos, toggleAuto, toggleAutoAtk,
     toggleAutoHunt, setAutoHunt, bindTopButtons, refreshHeroInBattle, noLv1AutoFlee,
-    leaveBattle, focusEnemy, currentEnemyTarget, setTarget, renderPanel, autoCommand,
+    leaveBattle, focusEnemy, currentEnemyTarget, setTarget, renderPanel, autoCommand, autoMpRecoverCmd,
     bowPowerFor, resolveBowVolley, resolveAttack, resolveSkill, resolveCapture, applyHit, hitRoll, weaponTraitOf,
     get active() { return BT.active; }
   };

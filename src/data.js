@@ -1060,7 +1060,9 @@
     { id: 'loyalty_pack', name: '충성 먹이 ×3', ic: '🍪', cost: 60, kind: 'cons', key: 'loyaltyFeed', n: 3, desc: '충성도 +20 먹이 3개' }
   ];
   const RAID_SHOP_MAP = {}; RAID_SHOP.forEach(s => { RAID_SHOP_MAP[s.id] = s; });
-  const ACCOUNT_BOX_MAX = 60;
+  /* v4.2.3: 페트 우리 100칸 · 계정 공유 페트 창고 100칸 · 장비 가방 3×30=90칸으로 확장 */
+  const ACCOUNT_BOX_MAX = 100;
+  const BAG_SIZE = 30, BAG_COUNT = 3;
 
   const SPELLS = {
     ward_earth: { id: 'ward_earth', name: '대지 우대', icon: '⛰', el: 'earth', mp: 14, kind: 'ward', turns: 3, desc: '3턴 동안 아군의 대지(지) 속성 공격 위력 ×1.25' },
@@ -1186,7 +1188,8 @@
     petCapFlee: false, petKeepGrade: 'off'
   };
   const PET_KEEP_GRADES = [['off', '자동 방생 안 함'], ['A', 'A등급 미만 방생'], ['S', 'S등급 미만 방생'], ['S+', 'S+등급 미만 방생']];
-  const PARTY_MAX = 4, BOX_MAX = 30, LINEUP_MAX = 4, MAX_ENH = 10, MAX_BONUS_FRUIT = 5;
+  /* v4.2.3: 우리(BOX_MAX) 30 → 100칸 확장 · 파티 4 / 출전 4는 5vs5 대진 유지를 위해 그대로 */
+  const PARTY_MAX = 4, BOX_MAX = 100, LINEUP_MAX = 4, MAX_ENH = 10, MAX_BONUS_FRUIT = 5;
   const DAGUL = { range: 0.25, bonus: { 2: 1.15, 3: 1.28, 4: 1.38, 5: 1.45 } };
   const RIDE_STAGES = [
     { lv: 10, cost: 200, name: '탑승 Lv.1' },
@@ -1257,7 +1260,7 @@
     MAPS, MAP_ORDER, PORTALS, MATS, MAT_ORDER, MAX_GRADE,
     KINDS, SLOT_NAMES, SLOT_KEYS, GRADE_ORDER, GRADE_MUL, RECIPES, SPELLS,
     COMMON_SKILLS, COMMON_SKILL_ORDER, EXTRA_SKILL_SLOTS, DEFAULT_EXTRA_SKILLS, WEAPON_TRAITS, HIT_BALANCE,
-    RAID_MAX_STAGE, RAID_DAILY_FREE, RAID_EXTRA_COST, RAID_BOSSES, AWAKEN_STONES, AWAKEN_ORDER, MAX_AWAKEN, SOUL_SHARD, RAID_SHOP, RAID_SHOP_MAP, ACCOUNT_BOX_MAX,
+    RAID_MAX_STAGE, RAID_DAILY_FREE, RAID_EXTRA_COST, RAID_BOSSES, AWAKEN_STONES, AWAKEN_ORDER, MAX_AWAKEN, SOUL_SHARD, RAID_SHOP, RAID_SHOP_MAP, ACCOUNT_BOX_MAX, BAG_SIZE, BAG_COUNT,
     CONS, CONS_ORDER, LASSO_MUL, SHOP_GEAR, SHOP_MATS, BOTS, BOT_MAP,
     MAX_LV, MAX_LV_6, MAX_PET_LV, MAX_PET_LV_RB, REBIRTH_LV, maxHeroLv, maxPetLv, MAX_REBIRTH, MAX_PET_RB, PARTY_MAX, BOX_MAX, LINEUP_MAX, MAX_ENH, MAX_BONUS_FRUIT,
     DAGUL, RIDE_STAGES, PET_REBIRTH_COST, TITLES, REBIRTH_GIFTS,
