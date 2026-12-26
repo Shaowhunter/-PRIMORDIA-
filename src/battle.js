@@ -1071,9 +1071,11 @@
         P.G.riding = null; target.mount = null; target.mounted = false;
         if (target.el$) {
           target.el$.classList.remove('mounted', 'mland', 'dashing');
-          /* v4.4: 낙마 시 일체형 탑승 스프라이트를 걷어내고 주인공 단독 스프라이트로 복귀 */
+          /* v4.4: 낙마 시 일체형 탑승 스프라이트를 걷어내고 주인공 단독 스프라이트·그림자로 복귀 */
           const mw = target.el$.querySelector('.ride-sprite');
           if (mw) mw.outerHTML = `<img class="u-img" src="${target.img}" alt="">`;
+          const shIm = target.el$.querySelector('.u-sh img');
+          if (shIm) shIm.setAttribute('src', target.img);
         }
         if (P.UI) P.UI.toast(`💥 ${m.name}이(가) 쓰러져 낙마했어요!`);
         m.pet.loyalty = Math.max(0, (m.pet.loyalty || 0) - 10);

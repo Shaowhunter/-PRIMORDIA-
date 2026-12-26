@@ -22,7 +22,7 @@
   - `battle.js`: 탑승 아군 주인공을 일체형 3/4 뒷모습 스프라이트 한 장으로 렌더 · 그림자도 같은 일체형 실루엣 · 돌진(dashing)/착지(mland)/피격(hit) 모션 유지 · 낙마 시 주인공 단독 스프라이트 복귀 (v4.0 회귀 호환 클래스 `.u-mount-img`/`.mount-rider` 유지)
   - `ui.js`/`main.css`: 상태창·인벤토리 탑승 미리보기도 일체형 스프라이트 + 타원 그림자로 통일
   - 캐시 버스팅: `index.html`의 모든 `?v=4.3.1` → `?v=4.4.0` · 새 주소: <https://shaowhunter.github.io/-PRIMORDIA-/?v=4.4.0>
-- 검증: `primordia_check/v44_ride_check.py` **34 PASS / 0 FAIL** · `v43_art_check.py`(v4.4 탑승 단언 갱신) **29/29** · `v42_dex_check` 81/81 · `v421_freeze_check` 19/19 · `v422_autoheal_check` 43/43 · `v423_basic_mp_check` 49/49 · `v41_check` 123/123 · `v40_check` 145/145 · `e2e_v3` 117/117 · 스크린샷 `/workspace/primordia_v44_check/` (01-ride-collage-mf · 02-mount-battle-male · 03-mount-battle-female · 04-mount-field-clean · 05-status-preview-female · 06-mount-field-mobile-female · 07-mount-battle-mobile-female)
+- 검증: `primordia_check/v44_ride_check.py` **35 PASS / 0 FAIL** · `v43_art_check.py`(v4.4 탑승 단언 갱신) **29/29** · `v42_dex_check` 81/81 · `v421_freeze_check` 19/19 · `v422_autoheal_check` 43/43 · `v423_basic_mp_check` 49/49 · `v41_check` 123/123 · `v40_check` 145/145 · `e2e_v3` 117/117 · 스크린샷 `/workspace/primordia_v44_check/` (01-ride-collage-mf · 02-mount-battle-male · 03-mount-battle-female · 04-mount-field-clean · 05-status-preview-female · 06-mount-field-mobile-female · 07-mount-battle-mobile-female)
 
 ---
 
