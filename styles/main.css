@@ -801,13 +801,14 @@ body{color:#3b2a18}
 /* ---- 전투 로그: 상단 중앙의 작은 어두운 알약 ---- */
 .bt-log{left:50%;top:calc(var(--safe-t) + 6px);bottom:auto;transform:translateX(-50%);background:rgba(18,12,6,.62);border:1px solid rgba(255,226,170,.28);color:#ffeccd;font-size:12px;font-weight:800;padding:3px 12px;border-radius:6px;text-shadow:0 1px 0 #000;backdrop-filter:none}
 
-/* ---- 유닛: 발밑 고정 + 머리 위 초슬림 HP/이름 ---- */
-.unit{transform:translate(-50%,-100%);z-index:2}
-.unit.enemy{z-index:2}
-.unit.ally.row-front{z-index:3}
-.unit.ally.row-back{z-index:4}
-.unit.turn{z-index:6}
-.unit.acting{z-index:8}
+/* ---- 유닛: 발밑 고정 + 머리 위 초슬림 HP/이름 ----
+   v3.1: 유닛 z-index는 발끝 y좌표(--zy) 기준 — 아래쪽 유닛이 자연스럽게 앞으로.
+   행 컨테이너를 각각 스태킹 컨텍스트로 두어 로그·커맨드 창·결과 창이 항상 유닛 위에 오게. */
+#enemy-row{z-index:2}
+#ally-row{z-index:3}
+.unit{transform:translate(-50%,-100%);z-index:var(--zy,2)}
+.unit.turn{z-index:calc(var(--zy,2) + 500)}
+.unit.acting{z-index:calc(var(--zy,2) + 600)}
 .unit .u-body{position:relative;display:flex;flex-direction:column;align-items:center}
 .unit .u-sh{position:absolute;left:50%;bottom:-3px;width:100%;height:64%;transform:translate(-60%,0);z-index:0;pointer-events:none;border-radius:0;margin:0;background:none}
 .unit .u-sh img{width:100%;height:100%;object-fit:fill;filter:brightness(0) saturate(0) contrast(4);opacity:.94;transform:skewX(52deg) scaleY(.30);transform-origin:50% 100%}
@@ -949,4 +950,26 @@ body{color:#3b2a18}
 @media (max-height:520px){
   .wood-bar{height:calc(30px + var(--safe-b))}
   .bt-cmd .act{min-height:40px;height:40px}
+}
+
+/* =====================================================================
+   v3.1 모바일·좁은 창(≤899px): 2열 대진 간격(열 86px / 행 104px)에 맞춘 컴팩트 유닛.
+   formation()의 compact 간격과 짝을 이룬다 — 스프라이트·이름표 겹침 0건.
+   ===================================================================== */
+@media (max-width:899px){
+  .unit.enemy .u-img,.bt-stage.crowded .unit.enemy .u-img{--uh:70px}
+  .unit.enemy.boss .u-img,.bt-stage.crowded .unit.enemy.boss .u-img{--uh:100px}
+  .unit.ally .u-img,.bt-stage.crowded .unit.ally .u-img{--uh:68px}
+  .unit.ally.pet .u-img,.bt-stage.crowded .unit.ally.pet .u-img{--uh:68px}
+  .unit.ally.bot .u-img,.bt-stage.crowded .unit.ally.bot .u-img{--uh:62px}
+  .unit.ally.hero .u-img,.bt-stage.crowded .unit.ally.hero .u-img{--uh:74px}
+  .unit .u-emoji{height:var(--uh,70px);font-size:calc(var(--uh,70px) * .9)}
+  .unit.ally .u-emoji,.bt-stage.crowded .unit.ally .u-emoji{--uh:66px}
+  .unit .u-name,.bt-stage.crowded .unit .u-name{font-size:9.5px;padding:0}
+  .unit .u-name em,.bt-stage.crowded .unit .u-name em{font-size:9px}
+  .unit .u-hp,.bt-stage.crowded .unit .u-hp{width:40px;height:4px}
+  .unit .u-cap,.bt-stage.crowded .unit .u-cap{font-size:8px;padding:0 3px}
+  .unit .u-crown,.bt-stage.crowded .unit .u-crown{font-size:16px}
+  .unit .u-el,.bt-stage.crowded .unit .u-el{display:none}
+  .unit .u-head{gap:0}
 }

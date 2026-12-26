@@ -24,37 +24,48 @@
   const BACK_BOT = { bot_complete: 'assets/back_hero_m.png', bot_speed: 'assets/back_hero_f.png', bot_heal: 'assets/back_hero_f.png', bot_tank: 'assets/back_hero_m.png' };
   const FLOOR_BG = { village: 'assets/bg_battle_field.png', meadow: 'assets/bg_battle_field.png', cave1: 'assets/bg_battle_cave.png', cave2: 'assets/bg_battle_cave.png', crystal: 'assets/bg_battle_cave.png', raid: 'assets/bg_battle_lava.png' };
 
-  /* ---------------- 사선 대진 (좌상단 적 앞모습 vs 우하단 아군 2열 뒷모습) ---------------- */
+  /* ---------------- 사선 대진 (좌상단 적 앞모습 vs 우하단 아군 2열 뒷모습) ----------------
+     v3.1 클래식 교과서 2열 대각선 배열 — 좌표는 모두 "발끝 기준점(left, top)".
+     · 열 진행 벡터 v = (vx, vy): 같은 열 유닛이 나란히 서는 대각선(우상단 방향 — 배경 모래/잔디 경계와 평행)
+     · 열 간격: v에 수직인 단위벡터 p를 따라 앞열↔뒷열을 떨어뜨려 스프라이트·이름표가 절대 안 겹치게
+     · 열 정렬: s = k - (count - 1) / 2 → 1명이든 5명이든 항상 그 열의 정중앙에 균형 배치
+     · 아군: 앞열 = 펫(뒷모습, 적 쪽) / 뒷열 = 주인공·사냥봇(뒷모습, 우하단)
+     · 적  : 앞열 = 아군 쪽(우하단) 최대 3기 / 뒷열 = 좌상단 최대 2기 */
   function formation(side, units, W, H) {
     const n = units.length;
-    const mobile = W < 620;
-    const out = [];
+    const compact = W < 900;      // 모바일·좁은 창: CSS(max-width:899px)의 컴팩트 스프라이트와 같은 간격
+    const out = new Array(n);
+    const place = (k, count, c, vx, vy, row) => {
+      const s = k - (count - 1) / 2;
+      return { x: c.x + s * vx, y: c.y + s * vy, row };
+    };
     if (side === 'enemy') {
-      if (mobile) {
-        for (let k = 0; k < n; k++) {
-          const file = k % 2, row = (k - file) / 2;
-          out.push({ x: W * (file ? 0.17 : 0.36), y: H * (0.24 + row * 0.115 + (file ? 0.06 : 0)) });
-        }
-      } else {
-        for (let k = 0; k < n; k++) out.push({ x: W * (0.30 - k * 0.062), y: H * (0.45 - k * 0.064) });
+      const anyBoss = units.some(u => u && u.boss);   // 보스(최대 186px)는 더 넓은 간격·좌측 중심
+      const vx = compact ? (anyBoss ? 110 : 86) : (anyBoss ? 200 : 156);
+      const vy = compact ? (anyBoss ? -44 : -34) : (anyBoss ? -85 : -66);
+      const front = Math.min(3, n), back = n - front;
+      const F = compact ? { x: W * (anyBoss ? 0.46 : 0.42), y: H * 0.30 } : { x: W * (anyBoss ? 0.26 : 0.30), y: H * 0.545 };
+      // 뒷열은 앞열의 좌상단(등 뒤) — 유닛 높이(스프라이트+이름표)보다 넉넉히 위/왼쪽
+      const B = compact ? { x: F.x - 64, y: F.y - 98 } : { x: F.x - 73, y: F.y - 170 };
+      for (let k = 0; k < n; k++) {
+        if (k < front) out[k] = place(k, front, F, vx, vy, 'front');
+        else out[k] = place(k - front, back, B, vx, vy, 'back');
       }
       return out;
     }
-    // 아군: 앞열 = 펫(뒷모습), 뒷열 = 주인공·사냥봇(뒷모습)
+    const vx = compact ? 86 : 160, vy = compact ? -37 : -68;
+    const vlen = Math.hypot(vx, vy);
+    const px = -vy / vlen, py = vx / vlen;        // v에 수직(우하단 = 아군 배후)
+    const sep = compact ? 104 : 185;               // 앞열↔뒷열 수직 간격(px)
+    const F = compact ? { x: W * 0.485, y: H * 0.565 } : { x: W * 0.56, y: H * 0.56 };
+    const B = { x: F.x + px * sep, y: F.y + py * sep };
     const front = [], back = [];
     units.forEach((u, i) => { (u.kind === 'pet' ? front : back).push(i); });
-    while (front.length > 4) back.push(front.pop());
+    while (front.length > 3) back.push(front.pop());
     while (back.length > 4) front.push(back.pop());
-    const placeFront = s => mobile
-      ? { x: W * (0.46 + s * 0.08), y: H * (0.55 + s * 0.06) }
-      : { x: W * (0.48 + s * 0.075), y: H * (0.62 + s * 0.07) };
-    const placeBack = s => mobile
-      ? { x: W * (0.64 + s * 0.07), y: H * (0.37 + s * 0.075) }
-      : { x: W * (0.665 + s * 0.082), y: H * (0.45 + s * 0.07) };
-    const res = new Array(n);
-    front.forEach((i, s) => { res[i] = Object.assign(placeFront(s), { row: 'front' }); });
-    back.forEach((i, s) => { res[i] = Object.assign(placeBack(s), { row: 'back' }); });
-    return res;
+    front.forEach((i, s) => { out[i] = place(s, front.length, F, vx, vy, 'front'); });
+    back.forEach((i, s) => { out[i] = place(s, back.length, B, vx, vy, 'back'); });
+    return out;
   }
 
   /* ---------------- 적 편성 ---------------- */
@@ -197,6 +208,7 @@
       el.className = `unit ally ${u.kind} row-${pp.row || 'back'}`;
       el.dataset.uid = u.uid;
       el.style.left = pp.x + 'px'; el.style.top = pp.y + 'px';
+      el.style.setProperty('--zy', String(Math.round(pp.y)));
       const sh = u.emoji
         ? `<div class="u-sh"><i class="u-shblob"></i></div>`
         : `<div class="u-sh"><img src="${u.img}" alt=""></div>`;
@@ -218,9 +230,10 @@
     BT.enemies.forEach((e, i) => {
       const pp = epos[i] || { x: SW * 0.2, y: SH * 0.4 };
       const el = document.createElement('div');
-      el.className = 'unit enemy' + (e.boss ? ' boss' : '');
+      el.className = 'unit enemy' + (e.boss ? ' boss' : '') + ' row-' + (pp.row || 'front');
       el.dataset.eidx = String(i);
       el.style.left = pp.x + 'px'; el.style.top = pp.y + 'px';
+      el.style.setProperty('--zy', String(Math.round(pp.y)));
       el.innerHTML = `<div class="u-body">
         <div class="u-sh"><img src="${e.img}" alt=""></div>
         <span class="u-tag"></span>
