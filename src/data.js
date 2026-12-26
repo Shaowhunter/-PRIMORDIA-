@@ -60,14 +60,14 @@
       drops: ['aqua', 'hide'], exp: 60, stones: 24
     },
     steelrex: {
-      id: 'steelrex', name: '강철 티라노', img: 'assets/pet_rex.png', tint: 'grayscale(.55) brightness(1.12) contrast(1.2) drop-shadow(0 0 10px #9fd3ff)', el: 'earth', role: '👑 레이드 보스', rare: true, boss: true, tier: 3,
+      id: 'steelrex', name: '강철 티라노', img: 'assets/boss_mech_rex.png', tint: null, el: 'earth', role: '👑 레이드 보스', rare: true, boss: true, tier: 3,
       desc: '고대 기계 제단을 지키는 강철 껍질의 폭군. 모든 적을 쓸어버리는 강철 폭풍을 쓴다.',
       base: { hp: 70, atk: 19, def: 14, spd: 10 }, gr: { hp: 1.5, atk: 1.7, def: 1.3, spd: 1.0 },
       skill: { name: '강철 폭풍', mp: 14, kind: 'damage', power: 1.35, el: 'earth', aoe: true, desc: '강철 파편의 폭풍으로 모든 적에게 대지 피해를 입힌다.' },
       drops: ['steel', 'flame', 'bone'], exp: 180, stones: 120
     },
     leviathan: {
-      id: 'leviathan', name: '심해 리바이어던', img: 'assets/pet_brachio.png', tint: 'hue-rotate(195deg) saturate(1.4) brightness(.82) drop-shadow(0 0 10px #6fd8ff)', el: 'water', role: '👑 레이드 보스', rare: true, boss: true, tier: 3,
+      id: 'leviathan', name: '심해 리바이어던', img: 'assets/boss_leviathan.png', tint: null, el: 'water', role: '👑 레이드 보스', rare: true, boss: true, tier: 3,
       desc: '용암 아래 심해에서 깨어난 거대 수룡. 심해 해일로 모든 적을 집어삼킨다.',
       base: { hp: 85, atk: 15, def: 13, spd: 8 }, gr: { hp: 1.8, atk: 1.1, def: 1.4, spd: 0.7 },
       skill: { name: '심해 해일', mp: 14, kind: 'damage', power: 1.3, el: 'water', aoe: true, desc: '거대한 해일로 모든 적에게 물 속성 피해를 입힌다.' },
@@ -81,36 +81,36 @@
   const MAPS = {
     village: {
       id: 'village', name: '초원 거점 마을', sub: '안전지대', kind: 'village', w: 48, h: 36, safe: true, lv: [1, 1],
-      icon: '🏕', bgBattle: 'assets/bg_village.png', spawn: [24.5, 23.5], floor: '#7fbd4b',
+      icon: '🏕', bgBattle: 'assets/bg_village.png', spawn: [24.5, 23.5], floor: '#b7cf8b',
       hint: '치유사 · 상점 · 합성 장인 · 우리지기 · 정령왕 · 족장 · 사냥봇 광장 · 워프 석비가 모두 있는 거점.'
     },
     meadow: {
       id: 'meadow', name: '앞마당 초원', sub: 'Lv.1~20', kind: 'field', w: 56, h: 40, safe: false, lv: [1, 20],
-      icon: '🌾', bgBattle: 'assets/bg_field.png', spawn: [28.5, 5.5], floor: '#8ccf57',
+      icon: '🌾', bgBattle: 'assets/bg_field.png', spawn: [28.5, 5.5], floor: '#a5c278',
       pool: ['earth', 'water', 'fire', 'wind'], weights: [3, 3, 3, 3], party: [1, 2], wildCount: 9,
       hint: '마을 남문 밖 초원. 돌껍질·물방울룡·불꽃랩터·바람익룡이 산다.'
     },
     cave1: {
       id: 'cave1', name: '속삭임 소동굴 1층', sub: 'Lv.15~30', kind: 'cave', w: 48, h: 36, safe: false, lv: [15, 30],
-      icon: '🕳', bgBattle: 'assets/bg_canyon.png', spawn: [24.5, 30.5], floor: '#5b4a3c',
+      icon: '🕳', bgBattle: 'assets/bg_canyon.png', spawn: [24.5, 30.5], floor: '#b3a084',
       pool: ['earth', 'fire', 'wind', 'water', 'brachio'], weights: [30, 28, 20, 18, 4], party: [2, 3], wildCount: 9,
       hint: '동굴 1층. 어두운 벽 사이로 야생 공룡들이 배회하고 가끔 안개브라키오가 나타난다.'
     },
     cave2: {
       id: 'cave2', name: '속삭임 소동굴 2층', sub: 'Lv.30~45', kind: 'cave', w: 48, h: 36, safe: false, lv: [30, 45],
-      icon: '🕳', bgBattle: 'assets/bg_canyon.png', spawn: [24.5, 30.5], floor: '#54443a',
+      icon: '🕳', bgBattle: 'assets/bg_canyon.png', spawn: [24.5, 30.5], floor: '#a8967c',
       pool: ['earth', 'fire', 'wind', 'water', 'brachio', 'rex'], weights: [26, 26, 18, 16, 7, 7], party: [2, 3], wildCount: 9,
       hint: '동굴 2층 깊은 곳. 안개브라키오와 태양티라노의 흔적이 늘어난다.'
     },
     crystal: {
       id: 'crystal', name: '깊은 수정 산호 던전', sub: 'Lv.40~85', kind: 'crystal', w: 56, h: 44, safe: false, lv: [40, 85],
-      icon: '💠', bgBattle: 'assets/bg_oasis.png', spawn: [28.5, 39.5], floor: '#5b6fa2',
+      icon: '💠', bgBattle: 'assets/bg_oasis.png', spawn: [28.5, 39.5], floor: '#c9d1d6',
       pool: ['water', 'wind', 'earth', 'fire', 'brachio', 'rex'], weights: [26, 22, 18, 14, 10, 10], party: [3, 4], wildCount: 9,
       hint: '푸른 수정과 산호가 빛나는 깊은 던전. 고순발·고성장 희귀종이 살아간다.'
     },
     raid: {
       id: 'raid', name: '고대 용암·기계 제단', sub: 'Lv.80~140+', kind: 'raid', w: 56, h: 44, safe: false, lv: [80, 140],
-      icon: '🌋', bgBattle: 'assets/bg_battle.png', spawn: [28.5, 39.5], floor: '#5a544d',
+      icon: '🌋', bgBattle: 'assets/bg_battle.png', spawn: [28.5, 39.5], floor: '#c2b8a6',
       pool: ['fire', 'earth', 'wind', 'water', 'rex'], weights: [30, 26, 20, 18, 6], party: [3, 4], wildCount: 8,
       boss: [
         { sp: 'steelrex', lv: 100, x: 17.5, y: 15.5 },

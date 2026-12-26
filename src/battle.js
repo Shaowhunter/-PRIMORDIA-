@@ -444,7 +444,7 @@
       const sp = u.spell; const canSpell = !!sp && u.mp >= sp.mp;
       const lassos = lassoCount();
       const items = (P.G.inv.meat || 0) + (P.G.inv.mpfruit || 0);
-      head.innerHTML = `<span class="bp-who">${U.esc(u.name)}의 차례 <em style="font-style:normal;font-size:11px;color:#c9ad86">${pos}</em></span><span class="bp-hint">적을 톡 눌러 대상 변경 · MP ${u.mp}/${u.maxMp}</span>`;
+      head.innerHTML = `<span class="bp-who">${U.esc(u.name)}의 차례 <em style="font-style:normal;font-size:11px;color:#7d6446">${pos}</em></span><span class="bp-hint">적을 톡 눌러 대상 변경 · MP ${u.mp}/${u.maxMp}</span>`;
       box.innerHTML = `<div class="acts wrap">
         <button class="act main" data-a="attack">⚔<span>공격</span><small>${D.ELS[u.el].name} 속성 · 1.0배</small></button>
         <button class="act spell" data-a="spell" ${canSpell ? '' : 'disabled'}>✨<span>정령 주술</span><small>${sp ? sp.name + ' · MP ' + sp.mp : '부적 없음'}</small></button>
@@ -458,7 +458,7 @@
       const canSkill = u.mp >= sk.mp;
       const skSub = sk.kind === 'heal' ? '전체 회복' : sk.kind === 'guard' ? '방어 태세' : sk.aoe ? '전체 공격' : '강력 공격';
       const loy = u.kind === 'pet' ? `<span class="tag ${u.loyalty <= 15 ? 'red' : u.loyalty <= 65 ? '' : 'green'}" style="margin-left:4px">충성 ${u.loyalty}</span>` : '';
-      head.innerHTML = `<span class="bp-who">${U.esc(u.name)}의 차례 <span class="el-chip sm ${u.el}">${D.ELS[u.el].name}</span>${loy}<em style="font-style:normal;font-size:11px;color:#c9ad86">${pos}</em></span><span class="bp-hint">MP ${u.mp}/${u.maxMp}</span>`;
+      head.innerHTML = `<span class="bp-who">${U.esc(u.name)}의 차례 <span class="el-chip sm ${u.el}">${D.ELS[u.el].name}</span>${loy}<em style="font-style:normal;font-size:11px;color:#7d6446">${pos}</em></span><span class="bp-hint">MP ${u.mp}/${u.maxMp}</span>`;
       box.innerHTML = `<div class="acts">
         <button class="act main" data-a="attack">⚔<span>일반 공격</span><small>1.0배 · MP +2</small></button>
         <button class="act skill" data-a="skill" ${canSkill ? '' : 'disabled'}>✨<span>${U.esc(sk.name)}</span><small>MP ${sk.mp} · ${skSub}</small></button>
@@ -882,7 +882,7 @@
     const chain = BT.chain && P.G.lureLeft > 0;
     el.innerHTML = `<div class="br-card">
       <div class="br-title">${chain ? '🔮 연속 전투!' : '승리! 🎉'}</div>
-      <div class="br-sub">${U.esc(sub)}${chain ? `<br><b style="color:#ffd88f">유인 구슬 연속 전투</b> · 남은 ${P.G.lureLeft}회` : ''}</div>
+      <div class="br-sub">${U.esc(sub)}${chain ? `<br><b style="color:#9a4e2a">유인 구슬 연속 전투</b> · 남은 ${P.G.lureLeft}회` : ''}</div>
       <div class="br-rows">${rows.join('')}</div>
       <div class="br-btns">
         ${chain ? `<button class="btn btn-primary btn-xl" id="br-continue">🔮 다음 전투 (자동 진행 중...)</button>`
@@ -909,7 +909,7 @@
     const el = document.getElementById('battle-result');
     el.innerHTML = `<div class="br-card">
       <div class="br-title lose">파티가 쓰러졌다...</div>
-      <div class="br-sub">정신을 차려 보니 초원 거점 마을의 모닥불 앞이었다.<br>다행히 <b style="color:#ffd88f">석기는 하나도 잃지 않았고</b>, 파티의 HP와 MP가 모두 회복됐다.</div>
+      <div class="br-sub">정신을 차려 보니 초원 거점 마을의 모닥불 앞이었다.<br>다행히 <b style="color:#9a4e2a">석기는 하나도 잃지 않았고</b>, 파티의 HP와 MP가 모두 회복됐다.</div>
       <div class="br-btns"><button class="btn btn-primary btn-xl" id="br-village2">🔥 모닥불로 돌아가기</button></div>
     </div>`;
     el.classList.add('show');

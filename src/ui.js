@@ -184,7 +184,7 @@
       let pips = '';
       for (let k = 0; k < 10; k++) pips += `<i class="${k < n ? 'on' : ''}"></i>`;
       return `<div class="at-row ${el} ${locked ? 'locked' : ''}" data-el="${i}">
-        <span class="at-name">${e.icon} ${e.name} <small style="font-weight:700;color:#c9ad86;font-size:11px">${e.full}</small></span>
+        <span class="at-name">${e.icon} ${e.name} <small style="font-weight:700;color:#7d6446;font-size:11px">${e.full}</small></span>
         <button class="at-btn" data-m="-1" data-i="${i}" ${subOk ? '' : 'disabled'} aria-label="${e.name} 빼기">−</button>
         <div class="at-pips">${pips}</div>
         <button class="at-btn" data-m="1" data-i="${i}" ${addOk ? '' : 'disabled'} aria-label="${e.name} 더하기">+</button>
@@ -211,7 +211,7 @@
     const table = M.attrMulTable(v);
     let best = null, worst = null;
     table.forEach(t => { if (!best || t.mul > best.mul) best = t; if (!worst || t.mul < worst.mul) worst = t; });
-    host.innerHTML = `<div class="ap-title"><span>실시간 상성 배율 (공격 기준)</span><span>${M.vecString(v)} <b style="color:${sum === 10 ? '#9ff07a' : '#ff9a8a'}">${sum}/10</b></span></div>
+    host.innerHTML = `<div class="ap-title"><span>실시간 상성 배율 (공격 기준)</span><span>${M.vecString(v)} <b style="color:${sum === 10 ? '#2f6a2a' : '#b23a22'}">${sum}/10</b></span></div>
       <div class="ap-grid">${table.map(t => `<div class="ap-cell"><small>vs ${D.ELS[t.el].name}</small><b class="${t.mul > 1.02 ? 'hi' : t.mul < 0.98 ? 'lo' : 'mid'}">×${t.mul.toFixed(2)}</b></div>`).join('')}</div>
       <div class="ap-sum">${sum === 10 ? `유리 <b>${D.ELS[best.el].full} ×${best.mul.toFixed(2)}</b> · 불리 <b>${D.ELS[worst.el].full} ×${worst.mul.toFixed(2)}</b> — 지 &gt; 수 &gt; 화 &gt; 풍 &gt; 지` : '10칸을 모두 배분해 주세요 (인접 2속성만 허용)'}</div>`;
   }
@@ -234,7 +234,7 @@
     if (!CS.starter) pv.innerHTML = '함께할 첫 공룡을 골라 주세요. <b>지·수·화·풍</b> 네 속성 중 하나를 고를 수 있어요.';
     else {
       const sp = D.SPECIES[CS.starter];
-      pv.innerHTML = `<b>${sp.name}</b> · ${elChip(sp.el)} ${sp.role}<br>${sp.desc}<br><span class="sk">✨ ${sp.skill.name}</span> <span style="color:#cfc0ff">MP ${sp.skill.mp}</span> — ${sp.skill.desc}`;
+      pv.innerHTML = `<b>${sp.name}</b> · ${elChip(sp.el)} ${sp.role}<br>${sp.desc}<br><span class="sk">✨ ${sp.skill.name}</span> <span style="color:#3a5f8a">MP ${sp.skill.mp}</span> — ${sp.skill.desc}`;
     }
     const ok = !!CS.starter && attrRemaining(CS.attr) === 0 && M.validAttr(CS.attr);
     $('#cr-start').disabled = !ok;
@@ -313,7 +313,7 @@
                 <button class="buy-btn" data-buy="${it.id}" ${g.stones < it.price ? 'disabled' : ''}>🪨 ${it.price}</button>
               </div>`;
             }).join('')}
-            <div class="dlg-text" style="font-size:13px;color:#e8d2ae">"석기는 야생 공룡과 싸워 이기면 얻을 수 있지. 좋은 걸로 골라 가게!"</div>
+            <div class="dlg-text" style="font-size:13px;color:#5a452c">"석기는 야생 공룡과 싸워 이기면 얻을 수 있지. 좋은 걸로 골라 가게!"</div>
           </div>`;
         sheet.querySelector('[data-x]').onclick = () => h.close();
         $$('.tab', sheet).forEach(b => b.onclick = () => { tab = b.dataset.t; if (P.sfx) P.sfx.click(); draw(); });
@@ -366,7 +366,7 @@
     openSheet((sheet, h) => {
       const draw = () => {
         const g = P.G; const st = M.heroStats(g);
-        sheet.innerHTML = `<div class="sheet-head"><h3>💪 능력치 <span style="font-size:14px;color:#ffd88f">Lv.${g.lv}${g.rb ? ` · ${g.rb}환생 ${D.TITLES[g.rb]}` : ''}</span></h3><button class="sheet-x" data-x>✕</button></div>
+        sheet.innerHTML = `<div class="sheet-head"><h3>💪 능력치 <span style="font-size:14px;color:#a85f1c">Lv.${g.lv}${g.rb ? ` · ${g.rb}환생 ${D.TITLES[g.rb]}` : ''}</span></h3><button class="sheet-x" data-x>✕</button></div>
           <div class="sheet-body">
             <div class="sa-pts"><span>자유 스탯 포인트</span><b>${g.statPts} P</b></div>
             <div class="sa-wrap">
@@ -437,7 +437,7 @@
             <div class="gear-grid">
               ${D.SLOT_KEYS.map(slot => {
                 const it = g.equip[slot];
-                if (!it) return `<div class="gear-card"><div class="gc-top"><span class="gc-ic">${slot === 'weapon' ? '🪓' : slot === 'armor' ? '🦺' : slot === 'helmet' ? '⛑️' : '🔮'}</span><span class="gc-name">${D.SLOT_NAMES[slot]} <span class="tag">비어 있음</span></span></div><div class="gc-stat" style="color:#c9ad86">장비를 장착해 주세요</div></div>`;
+                if (!it) return `<div class="gear-card"><div class="gc-top"><span class="gc-ic">${slot === 'weapon' ? '🪓' : slot === 'armor' ? '🦺' : slot === 'helmet' ? '⛑️' : '🔮'}</span><span class="gc-name">${D.SLOT_NAMES[slot]} <span class="tag">비어 있음</span></span></div><div class="gc-stat" style="color:#7d6446">장비를 장착해 주세요</div></div>`;
                 return gearCardHtml(it, `<button class="btn btn-ghost sm" data-unequip="${slot}">해제</button>`);
               }).join('')}
             </div>
@@ -542,7 +542,7 @@
             s2.innerHTML = `<div class="sheet-head"><h3>🔨 합성 성공!</h3></div>
               <div class="sheet-body plain">
                 <div style="display:flex;justify-content:center;padding:6px 0"><div class="dd-art" style="font-size:52px">${D.KINDS[it.kind].icon}</div></div>
-                <div class="gc-head"><b style="font-family:var(--f-title);font-size:22px;color:#ffe3a8">${esc(M.itemName(it))}</b> ${gb(it.grade, 'md')} <span class="tag">${it.tier}등급</span></div>
+                <div class="gc-head"><b style="font-family:var(--f-title);font-size:22px;color:#5a3d22">${esc(M.itemName(it))}</b> ${gb(it.grade, 'md')} <span class="tag">${it.tier}등급</span></div>
                 <div class="stat-grid">
                   <div class="stat-box"><small>공격</small><b>+${M.itemStats(it).atk}</b></div>
                   <div class="stat-box"><small>방어</small><b>+${M.itemStats(it).def}</b></div>
@@ -587,9 +587,9 @@
     const sp = D.SPECIES[pet.sp];
     const gc = M.growthCalc(pet.sp, pet.roll);
     const keys = [['hp', '체력'], ['atk', '공격'], ['def', '방어'], ['spd', '순발']];
-    return `<div class="gc-head"><span style="font-size:12.5px;color:#e2c49b;font-weight:800">성장률 등급</span>${gb(gc.grade, 'lg')}<span class="tag">${sp.tier === 3 ? '레이드종' : sp.tier === 2 ? '희귀종' : '일반종'}</span></div>
+    return `<div class="gc-head"><span style="font-size:12.5px;color:#6f5638;font-weight:800">성장률 등급</span>${gb(gc.grade, 'lg')}<span class="tag">${sp.tier === 3 ? '레이드종' : sp.tier === 2 ? '희귀종' : '일반종'}</span></div>
       <div class="gc-grid">
-        ${keys.map(([k, nm]) => `<div class="gc-box"><small>${nm}</small><b>${gc.growth[k].toFixed(2)}</b><div class="gc-g">${gb(gc.letters[k])} ${M.evoName(M.evoStage(pet.lv))} 성장</div><small style="color:#b99b76">초기치 ${gc.init[k]}</small></div>`).join('')}
+        ${keys.map(([k, nm]) => `<div class="gc-box"><small>${nm}</small><b>${gc.growth[k].toFixed(2)}</b><div class="gc-g">${gb(gc.letters[k])} ${M.evoName(M.evoStage(pet.lv))} 성장</div><small style="color:#7d6446">초기치 ${gc.init[k]}</small></div>`).join('')}
       </div>
       <div class="gc-total"><span>총성장률 (4항목 합)</span><b>${gc.total.toFixed(2)}</b></div>
       <div class="hint-card" style="font-size:11.5px;padding:7px 10px">성장률 <b>S+</b> ≥ 1.17 · <b>S</b> ≥ 1.09 · <b>A</b> ≥ 1.00 · <b>B</b> ≥ 0.91 · <b>C</b> — 숫자는 레벨당 실성장 계수예요. <b>환생</b>으로 S+에 재도전!</div>`;
@@ -603,7 +603,7 @@
           <div class="sheet-body plain">
             <div class="dc-head" style="display:flex;align-items:center;gap:10px;justify-content:center">
               <div class="dd-art ${M.evoStage(pet.lv) === 'ancient' ? 'anc' : M.evoStage(pet.lv) === 'adult' ? 'adu' : ''}" style="width:84px;height:84px">${spImgHtml(pet.sp)}</div>
-              <div><div style="font-family:var(--f-title);font-size:21px;color:#ffe3a8">${sp.name}</div>
+              <div><div style="font-family:var(--f-title);font-size:21px;color:#5a3d22">${sp.name}</div>
               <div style="display:flex;gap:5px;align-items:center;margin-top:3px">${elChip(sp.el)} <span class="tag">Lv.${pet.lv}</span> <span class="tag">${sp.role}</span></div></div>
             </div>
             <div class="gc-sheet" style="display:flex;flex-direction:column;gap:7px">${growthBlockHtml(pet)}</div>
@@ -717,7 +717,7 @@
         const loy = pet.loyalty;
         const canApple = (g.inv.apple || 0) > 0 && (pet.bonus || 0) < D.MAX_BONUS_FRUIT;
         const canRebirth = pet.lv >= D.MAX_PET_LV && (pet.rb || 0) < D.MAX_PET_RB;
-        sheet.innerHTML = `<div class="sheet-head"><h3>${esc(sp.name)} <span style="font-size:15px;color:#ffd88f">Lv.${pet.lv}</span> ${gb(pet.grade, 'md')}</h3><button class="sheet-x" data-x>✕</button></div>
+        sheet.innerHTML = `<div class="sheet-head"><h3>${esc(sp.name)} <span style="font-size:15px;color:#a85f1c">Lv.${pet.lv}</span> ${gb(pet.grade, 'md')}</h3><button class="sheet-x" data-x>✕</button></div>
           <div class="sheet-body">
             <div class="dd-art ${stg === 'ancient' ? 'anc' : stg === 'adult' ? 'adu' : ''}">${spImgHtml(pet.sp)}</div>
             <div style="display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap">
@@ -735,7 +735,7 @@
             </div>
             <div class="dd-skill"><div class="sk-n">✨ ${sp.skill.name}<span>MP ${sp.skill.mp}</span></div><div class="sk-d">${sp.skill.desc}</div></div>
             <div class="loy-row ${loy <= 15 ? 'warn' : ''}">
-              <span style="font-size:12px;color:#e2c49b;font-weight:800">충성도</span>
+              <span style="font-size:12px;color:#6f5638;font-weight:800">충성도</span>
               <div class="bar ${loy > 65 ? '' : loy > 15 ? 'hp mid' : 'hp low'}"><i style="width:${loy}%"></i></div>
               <b>${loy}/100</b>
             </div>
@@ -833,9 +833,9 @@
         const totalAlloc = g.alloc.hp + g.alloc.atk + g.alloc.def + g.alloc.spd;
         const inherit = { hp: Math.round(g.alloc.hp * 0.25), atk: Math.round(g.alloc.atk * 0.25), def: Math.round(g.alloc.def * 0.25), spd: Math.round(g.alloc.spd * 0.25) };
         const gift = D.REBIRTH_GIFTS[g.rb + 1];
-        sheet.innerHTML = `<div class="sheet-head"><h3>🌀 환생 제단 <span style="font-size:14px;color:#ffd88f">${g.rb}/${D.MAX_REBIRTH}환생</span></h3><button class="sheet-x" data-x>✕</button></div>
+        sheet.innerHTML = `<div class="sheet-head"><h3>🌀 환생 제단 <span style="font-size:14px;color:#a85f1c">${g.rb}/${D.MAX_REBIRTH}환생</span></h3><button class="sheet-x" data-x>✕</button></div>
           <div class="sheet-body">
-            <div class="dlg-text">"태초의 아이야, 별이 지고 다시 뜨는 법. 네가 쌓은 힘의 일부를 <b>영구한 가호</b>로 새기고 Lv.1부터 새 길을 걷게 하마."<br><span style="font-size:12.5px;color:#d6bb96">— 정령왕</span></div>
+            <div class="dlg-text">"태초의 아이야, 별이 지고 다시 뜨는 법. 네가 쌓은 힘의 일부를 <b>영구한 가호</b>로 새기고 Lv.1부터 새 길을 걷게 하마."<br><span style="font-size:12.5px;color:#6f5638">— 정령왕</span></div>
             <div class="stat-grid">
               <div class="stat-box"><small>현재 레벨</small><b>${g.lv}</b></div>
               <div class="stat-box"><small>환생 횟수</small><b>${g.rb}/${D.MAX_REBIRTH}</b></div>
@@ -1060,7 +1060,7 @@
     const px = pl.x / P.World.TILE * sx, py = pl.y / P.World.TILE * sy;
     c.fillStyle = '#fff'; c.beginPath(); c.arc(px, py, Math.max(6, W / 48), 0, 7); c.fill();
     c.fillStyle = '#f2841f'; c.beginPath(); c.arc(px, py, Math.max(4, W / 80), 0, 7); c.fill();
-    c.strokeStyle = 'rgba(255,208,130,.5)'; c.lineWidth = 2; c.strokeRect(1, 1, W - 2, H - 2);
+    c.strokeStyle = 'rgba(110,77,47,.85)'; c.lineWidth = 2; c.strokeRect(1, 1, W - 2, H - 2);
     c.textAlign = 'start'; c.textBaseline = 'alphabetic';
   }
   function openWarp() {
