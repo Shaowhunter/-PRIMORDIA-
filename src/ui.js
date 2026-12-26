@@ -17,6 +17,18 @@
     setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 320); }, ms);
   }
   const modalStack = [];
+  let dockTab = null, pendingDock = null;
+  function refreshDock() {
+    $$('.ct-btn').forEach(b => { const on = b.dataset.tab === dockTab; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+  }
+  function activeDockTab() { return dockTab; }
+  /** v3.2 하단 7칸 툴바에서 시트를 열 때 해당 탭에 초록 활성 테두리를 표시 */
+  function openFromDock(tab, fn) { pendingDock = tab; try { fn(); } finally { pendingDock = null; } }
+  function recomputeDockTab() {
+    let t = null;
+    for (let i = modalStack.length - 1; i >= 0; i--) { if (modalStack[i].tab) { t = modalStack[i].tab; break; } }
+    dockTab = t; refreshDock();
+  }
   function openSheet(build, opts = {}) {
     const back = document.createElement('div');
     back.className = 'sheet-back' + (opts.center ? ' center' : '');
@@ -25,16 +37,20 @@
     back.appendChild(sheet);
     $('#sheet-root').appendChild(back);
     const handle = {
-      sheet, back, closed: false,
+      sheet, back, closed: false, tab: opts.tab != null ? opts.tab : pendingDock,
       close(val) {
         if (handle.closed) return; handle.closed = true;
         const i = modalStack.indexOf(handle); if (i >= 0) modalStack.splice(i, 1);
         back.remove();
+        recomputeDockTab();
         if (opts.onClose) opts.onClose(val);
       }
     };
     modalStack.push(handle);
     back.addEventListener('pointerdown', e => { if (e.target === back && opts.dismissible !== false) handle.close(); });
+    // 필드에서는 시트를 하단 도크(7칸 툴바) 위로 띄워 활성 탭 테두리가 보이게 한다.
+    if (P.app && P.app.screen === 'field' && !$('#hud').classList.contains('hidden')) back.classList.add('dock-open');
+    recomputeDockTab();
     if (P.sfx) P.sfx.open();
     build(sheet, handle);
     return handle;
@@ -101,8 +117,10 @@
     $('#hud-auto').textContent = auto ? 'ON' : 'OFF';
     $('#btn-auto').classList.toggle('on', auto);
     updateFieldWood(def);
+    const md = $('#tb-mail-dot');
+    if (md) { const n = (g.quest && Save.questComplete(g.quest) ? 1 : 0) + Save.pendingMilestones().length; md.classList.toggle('show', n > 0); }
   }
-  /* v3: 필드 하단 나무 판자 상태바 (동·남 좌표 | 구역명 | AI모드 | ×1 | 제자리) */
+  /* v3: 필드 하단 상태 스트립 (동·남 좌표 | 구역명 | AI모드 | ×1 | 제자리) */
   function updateFieldWood(def) {
     const W = P.World; if (!W || !W.Player) return;
     const fp = $('#fw-pos'); if (fp) fp.textContent = `동: ${Math.floor(W.Player.x / W.TILE)}, 남: ${Math.floor(W.Player.y / W.TILE)}`;
@@ -398,11 +416,12 @@
             <div class="hint-card">기력(MP) 최대 <b>${st.maxMp}</b> · 경험치 <b>${g.exp}/${g.lv >= D.MAX_LV ? 'MAX' : M.heroExpNeed(g.lv)}</b></div>
             <div class="sa-pts"><span>🧬 속성 10칸</span><b style="font-size:16px">${M.vecString(g.attr)}</b></div>
             <div class="attr-preview" id="st-attr-prev"></div>
-            <div class="dlg-acts"><button class="btn btn-primary btn-xl" data-x2>확인</button></div>
+            <div class="dlg-acts"><button class="btn btn-ghost" data-rb>🌀 환생 제단</button><button class="btn btn-primary btn-xl" data-x2>확인</button></div>
           </div>`;
         renderAttrPreview(g.attr, sheet.querySelector('#st-attr-prev'));
         sheet.querySelector('[data-x]').onclick = () => h.close();
         sheet.querySelector('[data-x2]').onclick = () => h.close();
+        sheet.querySelector('[data-rb]').onclick = () => { h.close(); openFromDock('status', openRebirth); };
         $$('[data-stat]', sheet).forEach(b => b.onclick = () => {
           if (addStat(b.dataset.stat, 1)) { if (P.sfx) P.sfx.click(); Save.autosave(); updateHud(); draw(); }
         });
@@ -440,7 +459,7 @@
     openSheet((sheet, h) => {
       const draw = () => {
         const g = P.G;
-        sheet.innerHTML = `<div class="sheet-head"><h3>🪓 장비 · 가방</h3><span class="stone-chip" style="height:34px">🪨 <b>${g.stones}</b></span><button class="sheet-x" data-x>✕</button></div>
+        sheet.innerHTML = `<div class="sheet-head"><h3>🪓 장비 · 가방</h3><button class="btn btn-ghost sm" data-tocraft>🔨 합성</button><span class="stone-chip" style="height:34px">🪨 <b>${g.stones}</b></span><button class="sheet-x" data-x>✕</button></div>
           <div class="sheet-body">
             <div class="slot-title">장착 중</div>
             <div class="gear-grid">
@@ -464,6 +483,7 @@
             </div>
           </div>`;
         sheet.querySelector('[data-x]').onclick = () => h.close();
+        sheet.querySelector('[data-tocraft]').onclick = () => { h.close(); openFromDock('item', openCraft); };
         $$('[data-equip]', sheet).forEach(b => b.onclick = () => { Save.equipItem(b.dataset.equip); if (P.sfx) P.sfx.click(); updateHud(); draw(); toast('장비를 장착했어요'); });
         $$('[data-unequip]', sheet).forEach(b => b.onclick = () => { Save.unequip(b.dataset.unequip); if (P.sfx) P.sfx.click(); updateHud(); draw(); toast('장비를 해제했어요'); });
       };
@@ -532,7 +552,7 @@
               </div>`;
             }).join('') : '<div class="dc-empty">속성을 부여할 무기·갑옷이 없어요</div>'}`;
         }
-        sheet.innerHTML = `<div class="sheet-head"><h3>🔨 합성 장인</h3><span class="stone-chip" style="height:34px">🪨 <b>${g.stones}</b></span><button class="sheet-x" data-x>✕</button></div>
+        sheet.innerHTML = `<div class="sheet-head"><h3>🔨 합성 장인</h3><button class="btn btn-ghost sm" data-togear>🪓 가방</button><span class="stone-chip" style="height:34px">🪨 <b>${g.stones}</b></span><button class="sheet-x" data-x>✕</button></div>
           <div class="sheet-body">
             <div class="tabs">
               <button class="tab ${tab === 'craft' ? 'on' : ''}" data-t="craft">합성</button>
@@ -542,6 +562,7 @@
             ${body}
           </div>`;
         sheet.querySelector('[data-x]').onclick = () => h.close();
+        sheet.querySelector('[data-togear]').onclick = () => { h.close(); openFromDock('item', openGear); };
         $$('.tab', sheet).forEach(b => b.onclick = () => { tab = b.dataset.t; if (P.sfx) P.sfx.click(); draw(); });
         $$('[data-craft]', sheet).forEach(b => b.onclick = () => {
           const r = D.RECIPES.find(x => x.id === b.dataset.craft); if (!r) return;
@@ -958,6 +979,71 @@
     });
   }
 
+  /* ---------------- 우편함 · 의뢰/공헌도 알림 (v3.2 메일 탭) ---------------- */
+  function openMail() {
+    openSheet((sheet, h) => {
+      const draw = () => {
+        const g = P.G; const q = g.quest;
+        const mails = [];
+        if (q) {
+          const prog = Save.questProgressValue(q); const done = Save.questComplete(q);
+          if (done) mails.push({ icon: '🎁', from: '족장', subject: `[의뢰 보상] ${q.title}`, body: `목표 ${q.need}개를 모두 채웠어요! <b>공헌도 +${q.contrib}</b> · <b>🪨 +${q.stones}</b> · <b>명성 +${q.fame}</b>을 받을 수 있어요.`, isNew: true, btn: '🎁 의뢰 보상 받기', act: 'quest' });
+          else mails.push({ icon: '📜', from: '족장', subject: `[진행 중] ${q.title}`, body: `${esc(q.desc)}<br><span style="color:#8a6a45;font-weight:800">진행도 ${prog}/${q.need} · 보상 공헌도 +${q.contrib} · 🪨 +${q.stones} · 명성 +${q.fame}</span>`, btn: '📜 의뢰함 열기', act: 'questView' });
+        } else {
+          mails.push({ icon: '📮', from: '족장', subject: '[안내] 새 의뢰가 기다리고 있어요', body: '사냥·포획·소재 납품 의뢰를 받아 <b>공헌도</b>와 <b>명성</b>을 쌓아 보세요. 공헌도 누적 보상으로 희귀 공룡의 알도 받을 수 있어요!', isNew: true, btn: '📜 새 의뢰 받기', act: 'questAccept' });
+        }
+        D.CONTRIB_MILESTONES.forEach(m => {
+          if (g.contribution >= m.at && !g.claimed[m.id]) mails.push({ icon: '🏅', from: '공헌도 우체국', subject: `[누적 보상] ${m.name}`, body: `공헌도 <b>${m.at}</b> 달성! ${esc(m.desc)}`, isNew: true, btn: '🎁 보상 받기', act: 'mile', mile: m.id });
+        });
+        mails.push({ icon: '🦕', from: '정령왕', subject: '[태초의 아이에게] 모험 안내', body: '바닥을 터치하거나 WASD로 걸어 보세요. 마을 NPC(치유사·상인·합성 장인·우리지기·족장·정령왕)와 대화하면 길이 열려요.<br>전투는 <b>🔮 유인 구슬</b>로 어디서든 20연전, <b>제자리 사냥</b>은 사냥터에서 자동으로 이어져요.', act: 'info' });
+        const fresh = mails.filter(m => m.isNew).length;
+        sheet.innerHTML = `<div class="sheet-head"><h3>📬 우편함 <span style="font-size:14px;color:#a85f1c">새 편지 ${fresh}통</span></h3><button class="sheet-x" data-x>✕</button></div>
+          <div class="sheet-body">
+            <div class="stat-grid">
+              <div class="stat-box"><small>공헌도</small><b>${g.contribution}</b></div>
+              <div class="stat-box"><small>명성</small><b>${g.fame}</b></div>
+              <div class="stat-box"><small>석기</small><b>🪨 ${g.stones}</b></div>
+              <div class="stat-box"><small>완료 의뢰</small><b>${g.questCount || 0}</b></div>
+            </div>
+            <div class="mail-list">
+              ${mails.map((m, i) => `<div class="mail-card ${m.isNew ? 'new' : ''}">
+                <div class="mail-ic">${m.icon}</div>
+                <div class="mail-main">
+                  <div class="mail-from">${m.from}${m.isNew ? ' <span class="tag green">새 편지</span>' : ''}</div>
+                  <div class="mail-subject">${esc(m.subject)}</div>
+                  <div class="mail-body">${m.body}</div>
+                  ${m.btn ? `<div class="mail-acts"><button class="btn btn-primary sm" data-mail="${i}">${m.btn}</button></div>` : ''}
+                </div>
+              </div>`).join('')}
+            </div>
+            <button class="btn btn-ghost" data-openquests>📜 족장의 공헌도 의뢰함 전체 보기</button>
+          </div>`;
+        sheet.querySelector('[data-x]').onclick = () => h.close();
+        sheet.querySelector('[data-openquests]').onclick = () => { h.close(); openFromDock('mail', openQuests); };
+        $$('[data-mail]', sheet).forEach(b => b.onclick = () => {
+          const m = mails[+b.dataset.mail]; if (!m) return;
+          if (m.act === 'quest') {
+            const res = Save.claimQuest(); if (!res) return;
+            if (P.sfx) { P.sfx.coin(); P.sfx.lvl(); }
+            updateHud(); draw();
+            toast(`📜 의뢰 완료! 공헌도 +${res.contrib} · 🪨 +${res.stones} · 명성 +${res.fame}`);
+          } else if (m.act === 'questAccept') {
+            Save.questGenerate(); if (P.sfx) P.sfx.click();
+            updateHud(); draw(); toast('📜 새 의뢰를 받았어요! 우편함에서 확인하세요');
+          } else if (m.act === 'mile') {
+            const res = Save.claimMilestone(m.mile); if (!res.ok) return;
+            if (P.sfx) P.sfx.capOk();
+            updateHud(); draw();
+            if (res.pet) openCaptureResult(res.pet.pet, res.pet.where); else toast(`🏅 ${res.milestone.name} 획득!`);
+          } else if (m.act === 'questView') {
+            h.close(); openFromDock('mail', openQuests);
+          }
+        });
+      };
+      draw();
+    });
+  }
+
   /* ---------------- 사냥봇 대기 광장 ---------------- */
   function openBots() {
     openSheet((sheet, h) => {
@@ -1194,7 +1280,8 @@
     toast, openSheet, closeAllSheets, topSheet, confirmSheet, wipe, updateHud, hudTick,
     refreshTitle, renderSlots, openCreate, closeCreate, updateCreateUI, renderAttrUi, renderAttrPreview, startNewGame, enterField,
     fullHeal, openHealer, openShop, openStatus, openGear, openCraft, openKeeper, openPetDetail, openCaptureResult, growthBlockHtml,
-    openRebirth, openQuests, openBots, openDex, openBigMap, drawBigMap, openWarp, openSettings, useLure,
+    openRebirth, openQuests, openMail, openBots, openDex, openBigMap, drawBigMap, openWarp, openSettings, useLure,
+    activeDockTab, openFromDock, refreshDock,
     findPet, itemStats: M.itemStats, itemStatHtml, gearCardHtml, recipeAvailable
   };
 })(window.PRIM = window.PRIM || {});

@@ -73,17 +73,36 @@
 
     $('#btn-sound').onclick = () => { const on = P.audio.toggle(); if (P.G) { P.G.cfg.sound = on; P.Save.autosave(); } P.UI.updateHud(); if (on && P.sfx) P.sfx.click(); };
     $('#btn-settings').onclick = () => { if (P.sfx) P.sfx.click(); P.UI.openSettings(); };
-    $('#btn-pets').onclick = () => { if (P.sfx) P.sfx.click(); P.UI.openKeeper('lineup'); };
-    $('#btn-gear').onclick = () => { if (P.sfx) P.sfx.click(); P.UI.openGear(); };
-    $('#btn-stats').onclick = () => { if (P.sfx) P.sfx.click(); P.UI.openStatus(); };
-    $('#btn-dex').onclick = () => { if (P.sfx) P.sfx.click(); P.UI.openDex(); };
-    $('#btn-quest').onclick = () => { if (P.sfx) P.sfx.click(); P.UI.openQuests(); };
-    $('#btn-map').onclick = () => { if (P.sfx) P.sfx.click(); P.UI.openBigMap(); };
-    $('#minimap').addEventListener('click', () => { if (P.sfx) P.sfx.click(); P.UI.openBigMap(); });
+    $('#minimap').addEventListener('click', () => { if (P.sfx) P.sfx.click(); P.UI.openFromDock('map', P.UI.openBigMap); });
     $('#btn-lure').onclick = () => { P.UI.useLure(); };
-    $('#btn-warp').onclick = () => { if (P.sfx) P.sfx.click(); P.UI.openWarp(); };
+    $('#btn-warp').onclick = () => { if (P.sfx) P.sfx.click(); P.UI.openFromDock('map', P.UI.openWarp); };
     $('#btn-auto').onclick = () => { P.Battle.toggleAuto(); };
+    bindDock();
     P.Battle.bindTopButtons();
+  }
+
+  /* ---------------- v3.2: 원작 나뭇결 7칸 툴바 [맵][상태][페트][아이템][메일][앨범][시스템] ---------------- */
+  function bindDock() {
+    const $ = U.$;
+    const OPEN = {
+      map: () => P.UI.openBigMap(),
+      status: () => P.UI.openStatus(),
+      pet: () => P.UI.openKeeper('lineup'),
+      item: () => P.UI.openGear(),
+      mail: () => P.UI.openMail(),
+      album: () => P.UI.openDex(),
+      system: () => P.UI.openSettings()
+    };
+    U.$$('#field-wood .ct-btn').forEach(b => {
+      b.onclick = () => {
+        const tab = b.dataset.tab; const fn = OPEN[tab]; if (!fn) return;
+        // 같은 탭을 다시 누르면 시트를 단는다.
+        if (P.UI.activeDockTab() === tab) { if (P.sfx) P.sfx.click(); P.UI.closeAllSheets(); return; }
+        if (P.sfx) P.sfx.click();
+        P.UI.closeAllSheets();
+        try { P.UI.openFromDock(tab, fn); } catch (e) { console.error(e); }
+      };
+    });
   }
 
   /* ---------------- 프레임 루프 ---------------- */

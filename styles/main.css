@@ -895,16 +895,57 @@ body{color:#3b2a18}
 .bt-cmd .act.back{background:linear-gradient(180deg,#8f7d63,#6a5a46);color:#fff6e0}
 .bt-cmd .act:disabled{opacity:.42;filter:grayscale(.5)}
 
-/* ---- 맨 아래 얇은 나무 판자 상태바 (32~36px) ---- */
-.wood-bar{display:flex;align-items:center;gap:5px;flex:none;position:relative;height:calc(34px + var(--safe-b));padding:0 24px var(--safe-b);white-space:nowrap;overflow:hidden;color:#ffedc9;font-size:12px;font-weight:800;letter-spacing:.1px;text-shadow:0 1px 0 rgba(30,15,5,.9);z-index:30;background:
-  repeating-linear-gradient(90deg,rgba(255,226,170,.05) 0 46px,rgba(40,20,6,.26) 46px 48px),
-  repeating-linear-gradient(180deg,rgba(255,222,160,.08) 0 2px,rgba(60,30,12,.14) 2px 5px),
-  linear-gradient(180deg,#b58047 0%,#96622f 46%,#74471f 100%);
-  border-top:2px solid #35200e;box-shadow:0 -1px 0 rgba(255,220,160,.32) inset,0 -8px 18px rgba(0,0,0,.35)}
-.wood-bar::before,.wood-bar::after{content:'';position:absolute;top:50%;width:13px;height:20px;margin-top:-10px;background:repeating-linear-gradient(45deg,#e2c084 0 2px,#7a4d24 2px 4px);border-radius:2px;opacity:.85;pointer-events:none}
-.wood-bar::before{left:5px}
-.wood-bar::after{right:5px}
-.field-wood{position:absolute;left:0;right:0;bottom:0;z-index:14}
+/* =====================================================================
+   v3.2 원작 나뭇결 7칸 툴바([맵][상태][페트][아이템][메일][앨범][시스템]) + 슬림 상태 스트립
+   · 하단 도크(#dock)가 시트(z60)보다 위(z65)에 떠서, 시트를 열어도 활성 탭 초록 테두리가 보인다.
+   ===================================================================== */
+:root{--dock-strip:24px;--dock-bar:42px;--dock-h:calc(var(--dock-strip) + var(--dock-bar) + var(--safe-b))}
+.dock{position:absolute;left:0;right:0;bottom:0;z-index:65;display:flex;flex-direction:column;pointer-events:none}
+.dock > *{pointer-events:auto}
+#hud.hidden + .dock{display:none}
+.field-strip{display:flex;align-items:center;gap:5px;flex:none;height:var(--dock-strip);padding:0 8px;white-space:nowrap;overflow:hidden;color:#ffe9c6;font-size:11px;font-weight:800;letter-spacing:.1px;text-shadow:0 1px 0 rgba(0,0,0,.85);background:linear-gradient(180deg,rgba(50,30,13,.80),rgba(24,14,6,.92));border-top:1px solid rgba(255,220,160,.26);box-shadow:0 -2px 6px rgba(0,0,0,.25)}
+.field-strip .wb-btn{height:19px;padding:0 6px;font-size:11px;border-radius:3px}
+.field-strip .wb-btn b{font-size:9.5px}
+/* 원작 감성: 가로로 꽉 찬 나뭇결 7칸 판자 버튼 */
+.classic-bar{flex:none;display:flex;align-items:stretch;height:calc(var(--dock-bar) + var(--safe-b));padding-bottom:var(--safe-b);overflow:hidden;background:linear-gradient(180deg,#3a1f0c,#241207);border-top:3px solid #2b1406;border-left:3px solid #2b1406;border-right:3px solid #2b1406;box-shadow:0 -2px 0 rgba(255,214,150,.16) inset,0 -8px 18px rgba(0,0,0,.45)}
+.ct-btn{position:relative;flex:1 1 0;min-width:0;height:100%;display:flex;align-items:center;justify-content:center;border:0;border-left:2px solid #33190a;border-radius:0;font-family:var(--f-title);font-size:23px;font-weight:400;line-height:1;letter-spacing:.42em;padding:0 0 0 .42em;color:#5feaff;-webkit-text-stroke:1.6px #04222b;paint-order:stroke fill;text-shadow:0 2px 0 #04222b,0 3px 0 rgba(0,0,0,.45),1px 1px 0 #04222b,-1px 1px 0 #04222b,1px 0 0 #04222b,-1px 0 0 #04222b,1px -1px 0 #04222b,-1px -1px 0 #04222b;white-space:nowrap;overflow:hidden;cursor:pointer;transition:filter .1s,box-shadow .1s;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='60'><filter id='w' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.007 0.17' numOctaves='4' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.26  0 0 0 0 0.11  0 0 0 0 0.03  0 0 0 2.8 -1.22'/></filter><rect width='220' height='60' filter='url(%23w)'/></svg>"),
+    repeating-linear-gradient(180deg,rgba(255,228,170,.20) 0 1px,rgba(40,18,5,0) 1px 4px,rgba(58,25,7,.30) 4px 5px,rgba(40,18,5,0) 5px 11px),
+    repeating-linear-gradient(180deg,rgba(255,222,155,.14) 0 2px,rgba(40,18,5,0) 2px 8px,rgba(44,19,6,.24) 8px 10px,rgba(40,18,5,0) 10px 21px),
+    linear-gradient(180deg,#dba968 0%,#c3884c 18%,#d09a5a 44%,#b5753d 72%,#9a5c2b 100%);
+  background-size:220px 100%,100% 100%,100% 100%,100% 100%;background-repeat:repeat-x,repeat,repeat,no-repeat;background-position:0 0,0 3px,0 0,0 0;
+  box-shadow:inset 1px 0 0 rgba(255,222,170,.28),inset 0 1px 0 rgba(255,230,180,.42),inset 0 -3px 0 rgba(38,17,5,.5)}
+.ct-btn:first-child{border-left:0}
+.ct-btn:nth-child(2){background-position:-31px 0,0 3px,0 2px,0 0}
+.ct-btn:nth-child(3){background-position:-64px 0,0 6px,0 5px,0 0}
+.ct-btn:nth-child(4){background-position:-97px 0,0 1px,0 8px,0 0}
+.ct-btn:nth-child(5){background-position:-129px 0,0 4px,0 11px,0 0}
+.ct-btn:nth-child(6){background-position:-162px 0,0 7px,0 14px,0 0}
+.ct-btn:nth-child(7){background-position:-195px 0,0 2px,0 3px,0 0}
+.ct-btn span{display:block;pointer-events:none}
+.ct-btn:hover{filter:brightness(1.12)}
+.ct-btn:active{filter:brightness(.96)}
+.ct-btn:focus-visible{outline:none;box-shadow:inset 0 0 0 2px #39E600,0 0 10px rgba(57,230,0,.55)}
+.ct-btn.on{filter:brightness(1.12);z-index:1}
+.ct-btn.on::after{content:'';position:absolute;inset:2px 3px;border:2px solid #39E600;border-radius:5px;pointer-events:none;box-shadow:0 0 8px rgba(57,230,0,.75),0 0 2px #b6ff8a inset}
+.ct-btn.on span{color:#8df4ff}
+.ct-dot{position:absolute;top:4px;right:6px;width:9px;height:9px;border-radius:50%;background:#ff3d2e;border:1.5px solid #2a0a04;box-shadow:0 0 6px rgba(255,90,60,.9);display:none}
+.ct-dot.show{display:block}
+/* 시트가 열린 동안 도크 높이만큼 시트를 띄운다 (활성 탭 초록 테두리 노출) */
+.sheet-back.dock-open{padding-bottom:var(--dock-h)}
+.sheet-back.dock-open .sheet{padding-bottom:0}
+
+/* ---- 전투 하단 나무 판자 상태바 (32~36px) — 시안 글씨 감성 통일 ---- */
+.wood-bar{display:flex;align-items:center;gap:5px;flex:none;position:relative;height:calc(34px + var(--safe-b));padding:0 22px var(--safe-b);white-space:nowrap;overflow:hidden;color:#62ecff;font-family:var(--f-title);font-size:14px;font-weight:400;letter-spacing:.08em;-webkit-text-stroke:.7px #04222b;paint-order:stroke fill;text-shadow:0 2px 0 #04222b,1px 1px 0 #04222b,-1px 1px 0 #04222b,1px 0 0 #04222b,-1px 0 0 #04222b;z-index:30;
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='60'><filter id='w' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='0.007 0.17' numOctaves='4' seed='11' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.26  0 0 0 0 0.11  0 0 0 0 0.03  0 0 0 2.8 -1.22'/></filter><rect width='220' height='60' filter='url(%23w)'/></svg>"),
+    repeating-linear-gradient(180deg,rgba(255,228,170,.20) 0 1px,rgba(40,18,5,0) 1px 4px,rgba(58,25,7,.30) 4px 5px,rgba(40,18,5,0) 5px 11px),
+    repeating-linear-gradient(180deg,rgba(255,222,155,.14) 0 2px,rgba(40,18,5,0) 2px 8px,rgba(44,19,6,.24) 8px 10px,rgba(40,18,5,0) 10px 21px),
+    linear-gradient(180deg,#dba968 0%,#c3884c 18%,#d09a5a 44%,#b5753d 72%,#9a5c2b 100%);
+  background-size:220px 100%,100% 100%,100% 100%,100% 100%;background-repeat:repeat-x,repeat,repeat,no-repeat;background-position:0 0,0 3px,0 0,0 0;
+  border-top:3px solid #2b1406;border-left:3px solid #2b1406;border-right:3px solid #2b1406;box-shadow:0 -1px 0 rgba(255,220,160,.28) inset,0 -8px 18px rgba(0,0,0,.35)}
+.wood-bar::before,.wood-bar::after{content:'';position:absolute;top:50%;width:11px;height:18px;margin-top:-9px;background:repeating-linear-gradient(45deg,#e2c084 0 2px,#7a4d24 2px 4px);border-radius:2px;opacity:.7;pointer-events:none}
+.wood-bar::before{left:4px}
+.wood-bar::after{right:4px}
 .wb-pos{color:#fff1d2;font-variant-numeric:tabular-nums}
 .wb-sep{opacity:.4;margin:0 1px}
 .wb-region{max-width:32vw;overflow:hidden;text-overflow:ellipsis;color:#ffe3b0}
@@ -921,20 +962,38 @@ body{color:#3b2a18}
 .wb-btn.wb-hunt.on b{color:#0c260a}
 @keyframes huntPulse{0%,100%{box-shadow:0 0 0 1px rgba(220,255,190,.45) inset,0 0 5px rgba(120,240,110,.5)}50%{box-shadow:0 0 0 1px rgba(220,255,190,.7) inset,0 0 13px rgba(140,255,120,.9)}}
 .wb-btn.wb-hunt.on{animation:huntPulse 1.4s ease-in-out infinite}
+/* 전투 나무 바: 시안 글씨 + 나무 버튼 통일 */
+.bt-wood .wb-pos{color:#7deeff}
+.bt-wood .wb-msg{color:#7deeff;font-family:var(--f-title);font-size:13px;letter-spacing:.06em}
+.bt-wood .wb-btn{background:linear-gradient(180deg,rgba(170,108,50,.92),rgba(98,56,22,.95));border:1px solid #2a1408;box-shadow:0 1px 0 rgba(255,230,180,.3) inset,0 1px 2px rgba(0,0,0,.45);color:#62ecff;-webkit-text-stroke:.5px #04222b;text-shadow:0 1px 0 #04222b,1px 0 0 #04222b,-1px 0 0 #04222b}
+.bt-wood .wb-btn b{font-family:var(--f-title);font-weight:400;font-size:12px;color:#a8f4ff;letter-spacing:.04em}
+.bt-wood .wb-btn.on{color:#2a1804;-webkit-text-stroke:0;text-shadow:none}
+.bt-wood .wb-btn.on b{color:#5a2c00}
+.bt-wood .wb-btn.wb-hunt.on{color:#0c260a}
+.bt-wood .wb-btn.wb-hunt.on b{color:#0c260a}
 
-/* 필드 HUD는 나무 판자 상태바 위로 */
-.hud-bl{bottom:calc(var(--safe-b) + 46px)}
-.hud-br{bottom:calc(var(--safe-b) + 46px)}
+/* 필드 HUD는 하단 도크 위로 */
+.hud-bl{bottom:calc(var(--dock-h) + 10px)}
+.hud-br{bottom:calc(var(--dock-h) + 10px)}
 #hud #btn-auto{display:none}
-#toast-root{bottom:calc(var(--safe-b) + 172px)}
+#toast-root{bottom:calc(var(--dock-h) + 120px)}
 
-/* 모바일: 나무 바·커맨드 창 컴팩트 */
+/* 모바일: 나무 바·7칸 툴바·커맨드 창 컴팩트 */
 @media (max-width:620px){
-  .wood-bar{font-size:11px;gap:4px;padding-left:16px;padding-right:16px}
+  :root{--dock-strip:22px;--dock-bar:40px}
+  .ct-btn{font-size:14.5px;letter-spacing:.07em;padding:0 0 0 .07em;-webkit-text-stroke:1px #04222b;border-left-width:1.5px}
+  .ct-btn.on::after{inset:2px 2px;border-radius:4px}
+  .ct-dot{top:3px;right:4px;width:8px;height:8px}
+  .field-strip{font-size:10px;gap:3px;padding:0 5px}
+  .field-strip .wb-btn{height:18px;padding:0 4px;font-size:10px}
+  .field-strip .wb-btn b{font-size:9px}
+  .wood-bar{font-size:12px;gap:4px;padding-left:14px;padding-right:14px}
   .wood-bar::before{left:1px;width:9px}
   .wood-bar::after{right:1px;width:9px}
   .wb-btn{font-size:11.5px;padding:0 6px;height:25px}
   .wb-btn b{font-size:10px}
+  .bt-wood .wb-btn b{font-size:11px}
+  .bt-wood .wb-msg{font-size:12px}
   .wb-region{max-width:24vw}
   .wb-msg{display:none}
   .wb-sep.hide-sm{display:none}
@@ -947,7 +1006,11 @@ body{color:#3b2a18}
   .bt-panel .acts{gap:3px}
   .bt-log{font-size:10.5px;max-width:calc(100% - 16px);padding:2px 9px}
 }
+@media (max-width:374px){
+  .ct-btn{font-size:12.5px;letter-spacing:.05em;padding:0 0 0 .05em}
+}
 @media (max-height:520px){
+  :root{--dock-strip:22px;--dock-bar:38px}
   .wood-bar{height:calc(30px + var(--safe-b))}
   .bt-cmd .act{min-height:40px;height:40px}
 }
@@ -972,4 +1035,21 @@ body{color:#3b2a18}
   .unit .u-crown,.bt-stage.crowded .unit .u-crown{font-size:16px}
   .unit .u-el,.bt-stage.crowded .unit .u-el{display:none}
   .unit .u-head{gap:0}
+}
+
+/* =====================================================================
+   v3.2 우편함 · 의뢰/공헌도 알림 (메일 탭)
+   ===================================================================== */
+.mail-list{display:flex;flex-direction:column;gap:8px}
+.mail-card{display:flex;gap:9px;padding:10px;border-radius:14px;background:linear-gradient(180deg,#fbf4e2,#f1e3c2);border:1.5px solid var(--line-ink);box-shadow:0 3px 0 rgba(90,64,34,.22)}
+.mail-card.new{border-color:#3f7d36;box-shadow:0 3px 0 rgba(63,125,54,.35),0 0 0 1px rgba(63,125,54,.22) inset}
+.mail-ic{width:38px;height:38px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;font-size:20px;background:rgba(160,124,72,.2);border:1px solid rgba(110,77,47,.35)}
+.mail-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.mail-from{font-size:11px;font-weight:800;color:#8a6a45;display:flex;align-items:center;gap:5px}
+.mail-subject{font-family:var(--f-title);font-size:16px;color:#5a3d22;line-height:1.25;word-break:keep-all}
+.mail-body{font-size:12.5px;color:#5a4227;line-height:1.5;word-break:keep-all}
+.mail-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.mail-acts .btn{min-height:38px}
+@media (max-width:620px){
+  .mail-acts .btn{min-height:44px}
 }

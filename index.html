@@ -36,25 +36,30 @@
       <button class="hud-pill" id="btn-warp">🌀 워프</button>
       <button class="hud-pill" id="btn-auto">🤖 AUTO <b id="hud-auto">OFF</b></button>
     </div>
-    <div class="hud-br">
-      <button class="hud-ico" id="btn-pets" aria-label="펫"><span>🦕</span><em>펫</em></button>
-      <button class="hud-ico" id="btn-gear" aria-label="장비"><span>🪓</span><em>장비</em></button>
-      <button class="hud-ico" id="btn-stats" aria-label="스탯"><span>💪</span><em>스탯</em></button>
-      <button class="hud-ico" id="btn-dex" aria-label="도감"><span>📖</span><em>도감</em></button>
-      <button class="hud-ico" id="btn-quest" aria-label="의뢰"><span>📜</span><em>의뢰</em></button>
-      <button class="hud-ico" id="btn-map" aria-label="지도"><span>🧭</span><em>지도</em></button>
-    </div>
     <div class="banner" id="banner"></div>
     <div class="joy hidden" id="joy"><div class="joy-base"></div><div class="joy-knob" id="joy-knob"></div></div>
-    <!-- v3: 맨 아래 얇은 나무 판자 상태바 -->
-    <div class="wood-bar field-wood" id="field-wood">
+  </div>
+
+  <!-- ===== v3.2: 하단 도크 — 슬림 상태 스트립 + 원작 나뭇결 7칸 툴바 ===== -->
+  <div id="dock" class="dock">
+    <!-- 기존 상태바(동·남 | 구역명 | AI모드 | ×1 | 제자리)는 툴바 위 슬림 스트립으로 유지 -->
+    <div class="field-strip" id="field-strip">
       <span class="wb-pos" id="fw-pos">동: 0, 남: 0</span>
       <span class="wb-sep">|</span>
       <span class="wb-region" id="fw-region">초원 거점 마을</span>
-      <span class="wb-sep">|</span>
+      <span class="wb-sep hide-sm">|</span>
       <button class="wb-btn" id="fw-ai">AI모드 <b>OFF</b></button>
       <button class="wb-btn" id="fw-speed">×1</button>
       <button class="wb-btn wb-hunt" id="fw-autohunt">제자리 <b>OFF</b></button>
+    </div>
+    <div class="classic-bar" id="field-wood" role="tablist" aria-label="메인 툴바">
+      <button class="ct-btn" role="tab" aria-selected="false" data-tab="map" id="tb-map"><span>맵</span></button>
+      <button class="ct-btn" role="tab" aria-selected="false" data-tab="status" id="tb-status"><span>상태</span></button>
+      <button class="ct-btn" role="tab" aria-selected="false" data-tab="pet" id="tb-pet"><span>페트</span></button>
+      <button class="ct-btn" role="tab" aria-selected="false" data-tab="item" id="tb-item"><span>아이템</span></button>
+      <button class="ct-btn" role="tab" aria-selected="false" data-tab="mail" id="tb-mail"><span>메일</span><i class="ct-dot" id="tb-mail-dot"></i></button>
+      <button class="ct-btn" role="tab" aria-selected="false" data-tab="album" id="tb-album"><span>앨범</span></button>
+      <button class="ct-btn" role="tab" aria-selected="false" data-tab="system" id="tb-system"><span>시스템</span></button>
     </div>
   </div>
 
