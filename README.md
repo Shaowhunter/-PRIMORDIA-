@@ -8,6 +8,18 @@
 - 100% 오리지널 IP: 모든 명칭·아트·스토리·코드는 이 프로젝트의 자체 창작물입니다. (특정 상용 게임의 이름·캐릭터·맵·스프라이트·음원·코드를 사용하지 않습니다.)
 - 외부 라이브러리 0개: 순수 HTML + CSS + Vanilla JS(클래식 스크립트)로 동작하며, 효과음은 WebAudio로 실시간 합성합니다.
 
+## 🚑 v4.2.1 — 제자리 자동사냥 + '1레벨 없으면 자동 도망' 멈춤(soft-lock) 긴급 핫픽스
+
+- **🐞 멈춤 원인**: 전투설정에서 `펫 포획 모드` + `1레벨 없으면 자동 도망`을 켜고 `제자리 자동사냥`을 돌리면, 한 판 승리 직후 결과창이 자동으로 다음 전투를 시작할 때 그 다음 롤에 Lv.1이 없으면 → 자동 도망 분기가 '필드 화면일 때만' 다음 인카운트를 예약하고 있어 **전투 화면(죽은 적 · 자동 도망 로그·토스트)이 그대로 남은 채 영구 정지**했다. (v4.1부터 잠복한 흐름 결함, v4.2에서 신규 39종이 사냥터 풀에 대거 풀리며 발생 빈도가 급증)
+- **🔧 수정 (`src/battle.js`)**
+  - **자동 도망 후 다음 탐색 예약 (`scheduleAfterAutoFlee`)**: 전투 화면(`screen==='battle'`)에서 들어온 경우 `leaveBattle(false)`로 전투 화면을 정리하고 다음 인카운트를 예약 → 승리 후에도 Lv.1 탐색이 끊기지 않는다.
+  - **필드 자동 도망 탐색**: 매 롤 300ms 화면 전환(wipe 암전)을 거치지 않고 조용히 다음 롤로 → 화면 깜빡임·'멈춘 화면' 제거, 자동 도망 토스트는 0.7초 스로틀.
+  - **방어 코드**: 전투 처리(`resolveRound` · 자동 명령 타이머 · 결과창 자동 재전투 · `beginRound`) 중 예외가 나도 `BT.busy`/전투 화면이 잠기지 않고 필드로 안전 복귀(`recoverBattleError` — 자동사냥 OFF + 안내 토스트).
+  - `제자리` 버튼: 전투 화면 잔류 상태에서 눌러도 정리 후 재개.
+- 검증: `primordia_check/v421_freeze_check.py` **19 PASS / 0 FAIL** (수정 전 라이브에서 재현한 '승리 → 자동 도망' 멈춤 경로 · 필드 탐색 루프 · 랜덤 soak 22초 · 예외 주입 복구) · `v42_dex_check.py` 81/81 · `v41_check.py` 123/123 · `v40_check.py` 145/145 · `e2e_v3.py` 117/117 · 스크린샷 `/workspace/primordia_v421_check/`
+
+---
+
 ## ✨ v4.2 — 페트 도감 83종 대폭 확장 + 계열별 포획 이동·도감 필터·상세 + 모바일 전투 바 '기능' 복구
 
 - **📖 오리지널 페트 도감 83종 (36 → 83, +47종)**: 기존 36종 ID·이름·데이터 100% 보존. 전 종 **10칸 속성 배분 · 초기치 · 성장률 · 역할 태그(탱커/딜러/순발/지원) · 탑승 가능 여부 · 고유 시그니처 스킬 · 출현 지역/획득법** 부여.
@@ -135,7 +147,7 @@ primordia-age/
 
 ## 테스트
 
-Playwright E2E 검증 스크립트(PC 1280×720 + 모바일 390×844): `primordia_check/e2e.py` · v3 클래식 전투·제자리 자동사냥 포함 `primordia_check/e2e_v3.py` (스크린샷 `primordia_v3_classic_check/`) · v4.0 `primordia_check/v40_check.py` · v4.1 `primordia_check/v41_check.py` (스크린샷 `primordia_v41_check/`) · v4.2 `primordia_check/v42_dex_check.py` (스크린샷 `primordia_v42_check/`)
+Playwright E2E 검증 스크립트(PC 1280×720 + 모바일 390×844): `primordia_check/e2e.py` · v3 클래식 전투·제자리 자동사냥 포함 `primordia_check/e2e_v3.py` (스크린샷 `primordia_v3_classic_check/`) · v4.0 `primordia_check/v40_check.py` · v4.1 `primordia_check/v41_check.py` (스크린샷 `primordia_v41_check/`) · v4.2 `primordia_check/v42_dex_check.py` (스크린샷 `primordia_v42_check/`) · v4.2.1 `primordia_check/v421_freeze_check.py` (스크린샷 `primordia_v421_check/`)
 
 ### 면책
 본 게임은 개인 프로젝트로 제작된 오리지널 창작물이며, 실제 상용 게임과는 아무런 관련이 없습니다.

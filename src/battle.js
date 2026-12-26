@@ -129,10 +129,13 @@
     WIPE_BUSY = true;
     try {
       P.World.Player.path.length = 0; P.World.Player.pending = null;
+      const enemies = rollEnemies(mapId, wildRef);
+      const cfg = { enemies, mapId, boss: !!(wildRef && wildRef.boss), wild: wildRef || null, chain: !!opts.chain };
+      /* v4.2.1: Lv.1 없음 자동 도망은 화면 전환(wipe) 없이 조용히 다음 탐색으로 — 300ms 암전이 매번 겹쳐 '멈춘 화면'처럼 보이던 문제 */
+      if (noLv1AutoFlee(cfg, P.G)) { autoFleeRecord(cfg); scheduleAfterAutoFlee(mapId); return; }
       if (P.sfx) P.sfx.enc();
       if (P.UI && P.UI.wipe) await P.UI.wipe(true);
-      const enemies = rollEnemies(mapId, wildRef);
-      startBattle({ enemies, mapId, boss: !!(wildRef && wildRef.boss), wild: wildRef || null, chain: !!opts.chain });
+      startBattle(cfg);
       await U.wait(40);
       if (P.UI && P.UI.wipe) P.UI.wipe(false);
     } finally { WIPE_BUSY = false; }
@@ -151,6 +154,49 @@
       if (!enemies.length) return false;
       return !enemies.some(e => !e.boss && (e.lv | 0) === 1);
     } catch (e) { return false; }
+  }
+  /* v4.2.1: 자동 도망 기록·토스트 (토스트는 0.7초 스로틀) */
+  let lastAutoFleeToast = 0;
+  function autoFleeRecord(cfg) {
+    try {
+      const rec = { t: Date.now(), mapId: cfg.mapId, enemies: (cfg.enemies || []).map(e => e.sp + ':' + e.lv), autoHunt: !!P.app.autoHunt };
+      BT.autoFleeLog.push(rec); if (BT.autoFleeLog.length > 80) BT.autoFleeLog.shift();
+      BT.lastAutoFlee = rec;
+      setLog('🏃 Lv.1 펫이 없어 자동으로 도망쳤다!');
+      const now = Date.now();
+      if (P.UI && P.UI.toast && now - lastAutoFleeToast > 700) { lastAutoFleeToast = now; P.UI.toast('🏃 Lv.1 펫이 없어 자동 도망! (Lv.1 탐색 계속)', 1300); }
+    } catch (e) {}
+  }
+  /** v4.2.1: 자동 도망 직후 다음 탐색 예약 — '승리 결과창 → 자동 다음 전투'(screen==='battle')에서도 절대 멈추지 않게 */
+  function scheduleAfterAutoFlee(mapId) {
+    const g = P.G; if (!g) return;
+    if (!P.app.autoHunt) return;                 /* 제자리 자동사냥 중일 때만 연속 탐색 */
+    if (P.app.screen === 'battle') {
+      /* 승리 후 자동 재전투(startBattle 직접 호출)로 들어온 경우: 전투 화면을 정리하면 leaveBattle이 다음 인카운트를 예약한다 */
+      leaveBattle(false);
+      return;
+    }
+    if (P.app.screen !== 'field' || BT.active) return;
+    const cur = P.World.cur; if (!cur || cur.def.safe) return;
+    clearTimeout(autoTimer);
+    autoTimer = setTimeout(() => {
+      if (P.app.autoHunt && P.app.screen === 'field' && !BT.active) {
+        const pr = startEncounter(mapId || cur.id, null, { chain: (P.G.lureLeft || 0) > 0 });
+        if (pr && pr.catch) pr.catch(recoverBattleError);
+      }
+    }, Math.max(60, 280 / clamp(g.cfg.speed || 1, 1, 3)));
+  }
+  /** v4.2.1: 전투 처리 중 예외가 나도 BT.busy·전투 화면이 영구 잠기지 않게 안전 복구 */
+  function recoverBattleError(e) {
+    try { console.error('[battle] error — recovering to field', e); } catch (_) {}
+    try {
+      if (P.app.screen === 'battle' && !BT.active) { leaveBattle(false); return; }
+      setLog('⚠️ 전투 처리 중 오류가 발생해 안전하게 필드로 돌아왔어요.');
+      BT.active = false; BT.busy = false; BT.phase = 'end';
+      if (P.app.autoHunt) setAutoHunt(false);
+      leaveBattle(false);
+      if (P.UI && P.UI.toast) P.UI.toast('⚠️ 전투 처리 오류 — 안전하게 필드로 돌아왔어요', 2400);
+    } catch (_) { try { BT.active = false; BT.busy = false; BT.phase = 'end'; } catch (__) {} }
   }
   /** v4.1: 전투 중(또는 전투 직전) 주인공 유닛에 스탯/환생 오라 투자를 실시간 반영 (HP 증가분 유지) */
   function refreshHeroInBattle() {
@@ -173,17 +219,8 @@
     const g = P.G;
     /* v4.1: 펫 포획 모드 + 1레벨 없으면 자동 도망 — 전투를 열지 않고 즉시 이탈 (제자리 사냥과 결합 시 1렙 탐색 루프) */
     if (noLv1AutoFlee(cfg, g)) {
-      const rec = { t: Date.now(), mapId: cfg.mapId, enemies: (cfg.enemies || []).map(e => e.sp + ':' + e.lv), autoHunt: !!P.app.autoHunt };
-      BT.autoFleeLog.push(rec); if (BT.autoFleeLog.length > 80) BT.autoFleeLog.shift();
-      BT.lastAutoFlee = rec;
-      setLog('🏃 Lv.1 펫이 없어 자동으로 도망쳤다!');
-      if (P.UI && P.UI.toast) P.UI.toast('🏃 Lv.1 펫이 없어 자동 도망! (Lv.1 탐색 계속)', 1300);
-      if (P.app.autoHunt && P.app.screen === 'field' && !BT.active) {
-        clearTimeout(autoTimer);
-        autoTimer = setTimeout(() => {
-          if (P.app.autoHunt && P.app.screen === 'field' && !BT.active) startEncounter(cfg.mapId, null, { chain: (P.G.lureLeft || 0) > 0 });
-        }, Math.max(80, 280 / clamp(g.cfg.speed || 1, 1, 3)));
-      }
+      autoFleeRecord(cfg);
+      scheduleAfterAutoFlee(cfg.mapId);
       return;
     }
     const hs = M.heroStats(g);
@@ -281,7 +318,7 @@
     setLog(BT.raid ? `⚔ 레이드 — 거대 기계 보스 ${names} Lv.${BT.raid.stage}이(가) 모습을 드러냈다!` : `야생 ${names}이(가) 나타났다!`);
     updateQueue(); renderPanel();
     clearTimeout(autoTimer);
-    setTimeout(() => { if (BT.active) beginRound(); }, 700 / BT.speed);
+    setTimeout(() => { if (BT.active) { try { beginRound(); } catch (e) { recoverBattleError(e); } } }, 700 / BT.speed);
   }
 
   function buildBattleDom() {
@@ -400,7 +437,7 @@
   function nextCommand() {
     if (!BT.active) return;
     while (BT.cmdIdx < BT.cmdQueue.length && BT.cmdQueue[BT.cmdIdx].hp <= 0) BT.cmdIdx++;
-    if (BT.cmdIdx >= BT.cmdQueue.length) { resolveRound(); return; }
+    if (BT.cmdIdx >= BT.cmdQueue.length) { resolveRound().catch(recoverBattleError); return; }
     const u = BT.cmdQueue[BT.cmdIdx];
     BT.cur = u;
     BT.phase = 'input'; BT.busy = false; BT.panel = 'main'; BT.itemPick = null;
@@ -409,15 +446,19 @@
     if (BT.auto) {
       clearTimeout(autoTimer);
       autoTimer = setTimeout(() => {
-        if (!BT.active || BT.phase !== 'input' || BT.cur !== u || BT.auto !== true) return;
-        commitCmd(autoCommand(u));
+        try {
+          if (!BT.active || BT.phase !== 'input' || BT.cur !== u || BT.auto !== true) return;
+          commitCmd(autoCommand(u));
+        } catch (e) { recoverBattleError(e); }
       }, 130 / BT.speed);
     } else if (BT.autoAtk) {
       clearTimeout(autoTimer);
       autoTimer = setTimeout(() => {
-        if (!BT.active || BT.phase !== 'input' || BT.cur !== u || BT.autoAtk !== true) return;
-        const t = focusEnemy();
-        commitCmd(t ? { type: 'attack', target: t.uid } : { type: 'guard' });
+        try {
+          if (!BT.active || BT.phase !== 'input' || BT.cur !== u || BT.autoAtk !== true) return;
+          const t = focusEnemy();
+          commitCmd(t ? { type: 'attack', target: t.uid } : { type: 'guard' });
+        } catch (e) { recoverBattleError(e); }
       }, 130 / BT.speed);
     }
   }
@@ -429,8 +470,8 @@
     BT.cmdIdx++;
     BT.busy = true; BT.phase = 'wait'; BT.panel = 'main';
     renderPanel();
-    if (BT.auto || BT.autoAtk) { clearTimeout(autoTimer); autoTimer = setTimeout(nextCommand, 55 / BT.speed); }
-    else nextCommand();
+    if (BT.auto || BT.autoAtk) { clearTimeout(autoTimer); autoTimer = setTimeout(() => { try { nextCommand(); } catch (e) { recoverBattleError(e); } }, 55 / BT.speed); }
+    else { try { nextCommand(); } catch (e) { recoverBattleError(e); } }
   }
 
   /* ---------------- 자동 전투 AI (v4.0: 전투설정 3탭 + 펫 포획 모드 연동) ---------------- */
@@ -1515,12 +1556,14 @@
       // 제자리 자동사냥: 전투가 끝나면 짧은 대기(배속 반영) 후 제자리에서 바로 다음 전투
       clearTimeout(autoTimer);
       autoTimer = setTimeout(() => {
-        if (BT.phase !== 'end') return;
-        const el2 = document.getElementById('battle-result'); if (!el2 || !el2.classList.contains('show')) return;
-        if (!(P.app.autoHunt && P.World.cur && !P.World.cur.def.safe)) return;
-        hideResultOverlay();
-        const enemies = rollEnemies(BT.mapId, null);
-        startBattle({ enemies, mapId: BT.mapId, boss: false, wild: null, chain: true });
+        try {
+          if (BT.phase !== 'end') return;
+          const el2 = document.getElementById('battle-result'); if (!el2 || !el2.classList.contains('show')) return;
+          if (!(P.app.autoHunt && P.World.cur && !P.World.cur.def.safe)) return;
+          hideResultOverlay();
+          const enemies = rollEnemies(BT.mapId, null);
+          startBattle({ enemies, mapId: BT.mapId, boss: false, wild: null, chain: true });
+        } catch (e) { recoverBattleError(e); }
       }, 1100 / BT.speed);
     }
   }
@@ -1745,6 +1788,7 @@
       setAutoHunt(true);
       if (P.sfx) P.sfx.click();
       if (P.UI) P.UI.toast('🔁 제자리 자동사냥 ON — 이 자리에서 계속 사냥해요');
+      if (!inBattle && P.app.screen === 'battle') leaveBattle(false);   /* v4.2.1: 전투 화면 잔류 상태 정리 후 재개 */
       if (!inBattle && P.app.screen === 'field') startEncounter(cur.id, null, { chain: (P.G.lureLeft || 0) > 0 });
     } else {
       setAutoHunt(false);
