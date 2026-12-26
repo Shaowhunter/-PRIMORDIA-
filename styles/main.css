@@ -501,6 +501,10 @@ p{margin:0}
 .br-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13.5px;color:#5a452c;background:rgba(160,124,72,.15);border-radius:11px;padding:7px 11px}
 .br-row b{color:#a85f1c;font-family:var(--f-title);font-weight:400;font-size:16px;text-align:right}
 .br-row .br-chips{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+/* v4.2.2: 승리 결과창 — 전투 후 자동 회복 행 (라벨 고정폭 · 내용은 다음 줄 전체폭) */
+.br-row.br-heal{flex-wrap:wrap;align-items:baseline;row-gap:2px}
+.br-row.br-heal span{flex:0 0 auto;white-space:nowrap;font-weight:800}
+.br-row.br-heal b{flex:1 1 100%;text-align:left;font-size:13.5px;line-height:1.45;word-break:keep-all}
 .br-up{font-size:12.5px;color:#8a5a22;font-weight:800;text-align:center;background:rgba(200,150,70,.20);border-radius:10px;padding:5px 8px}
 .br-up.evo{color:#5b3e9c;background:rgba(120,96,180,.16)}
 .br-up.warn{color:#b23a22;background:rgba(190,70,40,.14)}

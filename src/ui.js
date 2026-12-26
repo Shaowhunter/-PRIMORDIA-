@@ -2181,7 +2181,12 @@
             <div class="bs-line">${chk('otherMpRecover', '기력회복')}${pct('otherMpRecoverPct')}</div>
             <div class="bs-line">${chk('dropAllMeat', '고기 모두 버리기')}</div>
             <div class="bs-line">${chk('autoMeat', '고기 자동 사용')}</div>
-            <div class="bs-line">${chk('autoStack', '템 자동 겹치기')}</div>`;
+            <div class="bs-line">${chk('autoStack', '템 자동 겹치기')}</div>
+            <div class="hint-card">💡 기타설정은 <b>전투가 끝날 때마다(승리·도주)</b> 자동 적용돼요.<br>
+              · <b>주술 사용 %</b>: 체력이 이 % 이하 → 생명의 치유 주술(MP 소모)<br>
+              · <b>아이템 사용 %</b>: 체력이 이 % 이하 → 구운 고기(HP +60)<br>
+              · <b>기력회복 %</b>: 기력(MP)이 이 %보다 적으면 이 %까지 회복<br>
+              · <b>고기 자동 사용</b>: 체력이 가득 찰 때까지 고기 · <b>고기 모두 버리기</b>: 전투 후 고기 전부 버림 · <b>템 자동 겹치기</b>: 장비 가방 정리</div>`;
         } else {
           body = `<div class="bs-sec">페트설정</div>
             <div class="bs-line">${chk('petLvOn', '레벨 조건')}${lvnum('petLvMax')}<span class="bs-hint">이하의 적만 포획 대상</span></div>

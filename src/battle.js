@@ -16,7 +16,8 @@
     /* v4.0 */ motionLog: [], lastMotion: null, lastFx: null, questSp: null, quest: false,
     /* v4.1 레이드 · 명중/빗나감 · 스킬 발동 기록 */
     raid: null, missLog: [], bowLog: [], lastBow: null, skillLog: [], lastSkill: null,
-    discarded: [], autoFleeLog: [], lastAutoFlee: null, heroSync: null
+    discarded: [], autoFleeLog: [], lastAutoFlee: null, heroSync: null,
+    /* v4.2.2 */ autoHealLog: [], lastAutoHeal: null, lastCapPlan: null
   };
   let WIPE_BUSY = false;
   let autoTimer = null;
@@ -78,6 +79,12 @@
     const mid = Math.min(hi, lo + Math.ceil((hi - lo) * 0.5));
     return Math.random() < 0.58 ? randInt(lo, mid) : randInt(lo, hi);
   }
+  /** 일반(베이비 전투가 아닌) 적 레벨 — v4.2.2: Lv.1은 베이비 전투에서만 나오도록 최소 Lv.2로 보정 */
+  function rollNormalLevel(def) {
+    let lv = rollAreaLevel(def);
+    if (lv <= 1) lv = Math.max(2, Math.min(def.lv[1], def.lv[0] + 1));
+    return lv;
+  }
   function rollEnemies(mapId, wildRef) {
     const def = D.MAPS[mapId];
     const enemies = [];
@@ -88,16 +95,21 @@
       const esc = randInt(1, 2);
       for (let i = 0; i < esc; i++) enemies.push({ sp: U.weightedPick(def.pool, def.weights), lv: Math.max(def.lv[0], wildRef.lv - 15) });
     } else if (wildRef) {
-      enemies.push({ sp: wildRef.sp, lv: wildRef.lv });
+      /* v4.2.2: Lv.1 베이비가 낀 전투는 전원 Lv.1 (고레벨 잡몹과 섞이지 않음) */
+      const baby = (wildRef.lv | 0) <= 1;
+      enemies.push({ sp: wildRef.sp, lv: baby ? 1 : wildRef.lv });
       const extra = randInt(def.party[0], def.party[1]) - 1;
-      for (let i = 0; i < extra; i++) enemies.push({ sp: U.weightedPick(def.pool, def.weights), lv: rollAreaLevel(def) });
+      for (let i = 0; i < extra; i++) enemies.push({ sp: U.weightedPick(def.pool, def.weights), lv: baby ? 1 : rollNormalLevel(def) });
     } else {
-      const n = randInt(def.party[0], def.party[1]);
-      for (let i = 0; i < n; i++) {
-        /* v4.0: 포획 구역은 목표 종족 Lv.1 출현 확률 UP, 일반 사냥터도 베이비 Lv.1이 실제로 섞여 나온다 */
-        if (i === 0 && zone && Math.random() < 0.6) { enemies.push({ sp: zone.sp, lv: 1 }); continue; }
-        if (i === 0 && Math.random() < babyRate) { enemies.push({ sp: U.weightedPick(def.pool, def.weights), lv: 1 }); continue; }
-        enemies.push({ sp: U.weightedPick(def.pool, def.weights), lv: rollAreaLevel(def) });
+      /* v4.2.2: Lv.1 베이비 전투는 전원 Lv.1(1~3마리) — 확률은 기존과 동일(포획 구역 60% · 기본 babyRate) */
+      const babyRoll = Math.random() < (zone ? 0.6 : babyRate);
+      if (babyRoll) {
+        const n = Math.max(1, Math.min(3, randInt(def.party[0], def.party[1])));
+        enemies.push({ sp: zone ? zone.sp : U.weightedPick(def.pool, def.weights), lv: 1 });
+        for (let i = 1; i < n; i++) enemies.push({ sp: U.weightedPick(def.pool, def.weights), lv: 1 });
+      } else {
+        const n = randInt(def.party[0], def.party[1]);
+        for (let i = 0; i < n; i++) enemies.push({ sp: U.weightedPick(def.pool, def.weights), lv: rollNormalLevel(def) });
       }
     }
     return enemies.slice(0, 5);
@@ -481,6 +493,7 @@
     if (!g.cfg.bs) g.cfg.bs = Object.assign({}, D.BATTLE_SETTINGS_DEFAULT);
     return g.cfg.bs;
   }
+  /* v4.2.2: 펫 포획 모드 대상 우선순위 — 퀘스트 대상 > Lv.1 베이비 > 낮은 레벨 > 체력 비율 낮은 순 */
   function captureEligible() {
     /* 퀘스트 포획 대상 최우선 */
     if (BT.quest && BT.questSp) {
@@ -490,7 +503,11 @@
     const bs = bsCfg();
     if (!bs.petCapture) return null;
     const maxLv = bs.petLvOn ? Math.max(1, bs.petLvMax | 0) : 9999;
-    return BT.enemies.find(e => e.hp > 0 && !e.boss && e.lv <= maxLv) || null;
+    const cands = BT.enemies.filter(e => e.hp > 0 && !e.boss && e.lv <= maxLv);
+    if (!cands.length) return null;
+    /* v4.2.2: index 0 고정 → Lv.1 최우선 · 레벨 낮은 순 · 체력 비율 낮은 순으로 최적 대상 선택 */
+    cands.sort((a, b) => (a.lv - b.lv) || ((a.hp / a.maxHp) - (b.hp / b.maxHp)));
+    return cands[0];
   }
   function bestLasso() {
     const inv = P.G.inv;
@@ -504,14 +521,77 @@
     if (!others.length) return null;
     return others.reduce((a, b) => (b.hp / b.maxHp < a.hp / a.maxHp ? b : a), others[0]);
   }
+  /** v4.2.2: 아군(펫·봇) 재선택용 — 자동 포획 대상은 피하고, 다른 적이 없으면 null(방어) */
+  function allyRetarget() {
+    try {
+      const heroU = BT.allies.find(a => a.isHero);
+      const plan = autoCapturePlan(heroU);
+      if (plan && plan.ct && plan.ct.hp > 0) return focusEnemyExcept(plan.ct);
+      return focusEnemy();
+    } catch (e) { return focusEnemy(); }
+  }
+
+  /* =====================================================================
+     v4.2.2 펫 포획 모드 자동 포획 개선 — "올가미만 던지다 실패" 무한 루프 수정
+     · 성공 확률이 CAP_GOOD 이상일 때만 올가미를 던진다
+     · 확률이 낮으면 주인공이 대상을 한 방에 죽이지 않는 선에서 체력을 깎아 확률을 올린다
+     · 한 방에 죽을 만큼 약한 적은 5% 올가미질 대신 정상 전투로 처치 (올가미 낭비·전투 정체 방지)
+     · 주인공이 쓰러지면 포획을 멈추고 정상 전투 (펫이 영원히 '방어'만 하던 정체 방지)
+     ===================================================================== */
+  const CAP_GOOD = 0.35;
+  /** 주인공 일반 공격의 최대 피해 추정 (크리티컬 방어 무시·상성·우대 주술·무기 보정 포함 최악값) */
+  function maxHeroHit(heroU, target, power) {
+    try {
+      if (!heroU || !target) return 0;
+      const elVec = attackElVec(heroU);
+      let mul = M.elemMul(elVec, target.attr || M.vecFromEl(target.el || 'earth'), BT.invert > 0);
+      activeWards().forEach(wEl => { const wi = D.EL_INDEX[wEl]; if (wi != null && elVec[wi] > 0) mul *= 1 + 0.25 * (elVec[wi] / 10); });
+      const trait = weaponTraitOf(heroU);
+      const pw = (power == null ? 1 : power) * ((trait && trait.atkMul) || 1);
+      const raw = heroU.atk * pw * (1 + 0.15 * (heroU.buff || 0)) * mul * 1.08 * 1.15;
+      return Math.max(1, Math.round(raw));
+    } catch (e) { return 0; }
+  }
+  /** 체력을 깎아도 대상이 죽지 않는지 (활은 전체 사격이라 모든 적이 버텨야 함) */
+  function safeToWeaken(heroU, ct) {
+    try {
+      if (!heroU || !ct) return false;
+      if (heroU.weaponKind === 'bow') {
+        const enemies = aliveEnemies(); if (!enemies.length) return false;
+        const power = bowPowerFor(enemies.length);
+        return enemies.every(e => e.hp > maxHeroHit(heroU, e, power) * 1.2 + 4);
+      }
+      return ct.hp > maxHeroHit(heroU, ct, 1) * 1.2 + 4;
+    } catch (e) { return false; }
+  }
+  /** 이번 라운드 자동 포획 태세 — { ct, lasso, p, mode: 'throw' | 'weaken' } 또는 null(일반 전투) */
+  function autoCapturePlan(heroU) {
+    let ct = null;
+    try {
+      if (!heroU || heroU.hp <= 0) return null;          /* 주인공이 쓰러지면 포획 중단 → 정상 전투 */
+      const lasso = bestLasso();
+      if (!lasso || !captureSpace()) return null;
+      ct = captureEligible(); if (!ct) return null;
+      const p = M.captureChance(ct, D.LASSO_MUL[lasso]);
+      let plan;
+      if (p >= CAP_GOOD) plan = { ct, lasso, p, mode: 'throw' };
+      else if (safeToWeaken(heroU, ct)) plan = { ct, lasso, p, mode: 'weaken' };
+      else plan = null;                                   /* 한 방에 죽을 약한 적 — 정상 전투로 처치 */
+      BT.lastCapPlan = { ct: ct.name, ctLv: ct.lv, p: Math.round(p * 100) / 100, mode: plan ? plan.mode : 'fight', lasso };
+      return plan;
+    } catch (e) {
+      BT.lastCapPlan = { ct: ct ? ct.name : null, mode: 'error' };
+      return null;
+    }
+  }
   function autoCommand(u) {
     const bs = bsCfg(), g = P.G;
-    /* ---- v4.0 펫 포획 모드 / 퀘스트 포획: 해당 적을 때려죽이지 않고 주인공이 올가미 자동 투척 ---- */
-    /* 올가미가 없거나 가방이 가득 차면 자동 포획을 포기하고 일반 전투로 전환 */
-    const ct = (bestLasso() && captureSpace()) ? captureEligible() : null;
-    if (ct && u.isHero) return { type: 'capture', lasso: bestLasso(), target: ct.uid };
+    /* ---- v4.2.2 펫 포획 모드 / 퀘스트 포획 — autoCapturePlan 이 'throw'(올가미) / 'weaken'(체력 깎기) / null(일반 전투) 결정 ---- */
+    const heroU = BT.allies.find(a => a.isHero);
+    const plan = autoCapturePlan(heroU);
+    const ct = plan ? plan.ct : null;
+    if (plan && plan.mode === 'throw' && u.isHero) return { type: 'capture', lasso: plan.lasso, target: ct.uid };
     const tgt = ct ? focusEnemyExcept(ct) : null;
-    const anyTarget = ct ? (tgt || null) : null;
     if (ct && !tgt) {
       /* 포획 대상만 남은 경우: 다른 아군은 공격하지 않고 대기(방어) */
       if (!u.isHero) return { type: 'guard' };
@@ -524,6 +604,8 @@
       if (bs.hpSpell && sp && sp.kind === 'heal' && lowAlly && lowAlly.hp / lowAlly.maxHp <= (bs.hpSpellPct || 55) / 100 && u.mp >= sp.mp) return { type: 'spell', spellId: sp.id };
       if (bs.hpItem && hpPct <= (bs.hpItemPct || 50) / 100 && (g.inv.meat || 0) > 0) return { type: 'item', item: 'meat', target: (lowAlly || u).uid };
       if (bs.mpItem && u.mp / u.maxMp <= (bs.mpItemPct || 30) / 100 && (g.inv.mpfruit || 0) > 0) return { type: 'item', item: 'mpfruit', target: u.uid };
+      /* v4.2.2 포획 확률을 올리기 위해 안전하게 대상 체력 깎기 */
+      if (plan && plan.mode === 'weaken') return { type: 'attack', target: ct.uid };
       /* 나의행동: 첫턴 / 일반 설정 */
       const pref = BT.round === 1 ? bs.heroFirst : bs.heroNormal;
       if (pref === 'spell' && sp && u.mp >= sp.mp) {
@@ -565,6 +647,8 @@
         if (!u.guardAlly && (hurt || BT.round === 1) && u.mp >= ps.mp) return { type: 'skill', target: null, skillId: pick.id };
       } else if (ps.kind === 'damage' || ps.kind === 'multi') {
         const t = ct ? tgt : focusEnemy();
+        /* v4.2.2: 포획 대상이 있는 동안에는 광역 스킬 금지 — 대상까지 쓸어버려 포획 전에 죽이지 않도록 */
+        if (ct && ps.aoe) return t && t !== ct ? { type: 'attack', target: t.uid } : { type: 'guard' };
         if (t && u.mp >= ps.mp) {
           /* 배수의 진: 체력이 35% 미만이면 방어 저하를 감수하지 않고 일반 공격 */
           if (ps.selfDefMul != null && u.hp / u.maxHp < 0.35) return { type: 'attack', target: t.uid };
@@ -1174,7 +1258,7 @@
       await bsleep(400); return;
     }
     let t = enemyByUid(targetUid);
-    if (u.side === 'ally') { if (!t || t.hp <= 0) t = focusEnemy(); }
+    if (u.side === 'ally') { if (!t || t.hp <= 0) t = u.isHero ? focusEnemy() : allyRetarget(); }
     else { t = allyByUid(targetUid) || aliveAllies()[0]; }
     if (!t || t.hp <= 0) { setLog(`${u.name}의 ${sk.name}! (대상 없음)`); return; }
     const accMod = sk.accMod || 0;
@@ -1186,7 +1270,7 @@
       await bsleep(140);
       for (let h = 0; h < nHits; h++) {
         if (!BT.active) break;
-        if (!t || t.hp <= 0) { t = focusEnemy(); if (!t) break; }
+        if (!t || t.hp <= 0) { t = allyRetarget(); if (!t) break; }
         const hr = hitRoll(u, t, { accMod });
         if (!hr.hit) { applyMiss(t, { attacker: u.name, skill: skName, p: hr.p, tag: `${h + 1}타 빗나감`, fx: (h - 1) * 18 }); await bsleep(140); continue; }
         const r = M.calcDamage(u, t, sk.power, dmgOpts);
@@ -1431,8 +1515,17 @@
       }
 
       if (a.cmd.type === 'attack' && u.side === 'ally') {
-        const target0 = (enemyByUid(a.cmd.target) && enemyByUid(a.cmd.target).hp > 0) ? enemyByUid(a.cmd.target) : focusEnemy();
-        if (!target0) { checkEnd(); return; }
+        /* v4.2.2: 공격 대상이 먼저 쓰러졌을 때 — 주인공은 기존처럼 focusEnemy, 펫·봇은 자동 포획 대상을 피해 재선택 */
+        const target0 = (enemyByUid(a.cmd.target) && enemyByUid(a.cmd.target).hp > 0) ? enemyByUid(a.cmd.target)
+          : (u.isHero ? focusEnemy() : allyRetarget());
+        if (!target0) {
+          if (!aliveEnemies().length) { checkEnd(); return; }
+          a.used = true;
+          await resolveGuard(u, true);
+          if (checkEnd()) return;
+          await bsleep(160);
+          continue;
+        }
         /* v4.1: 활 장착 주인공 → 적 전체 광역 사격 (다굴 제외 · 반격 없음) */
         if (u.isHero && u.weaponKind === 'bow') {
           a.used = true;
@@ -1524,6 +1617,9 @@
     info.ups.forEach(u => rows.push(`<div class="br-up">⬆ ${U.esc(u.who)} Lv.${u.lv} 달성!${u.pts ? ` (자유 스탯 +${u.pts}P)` : ''}</div>`));
     info.evos.forEach(e => rows.push(`<div class="br-up evo">✦ ${U.esc(e.who)}이(가) ${M.evoName(e.stage)}(으)로 진화했다! ✦</div>`));
     info.notes.forEach(n => rows.push(`<div class="br-up warn">${n}</div>`));
+    /* v4.2.2: 전투 후 자동 회복(기타설정) 결과 */
+    if (info.autoHeal && info.autoHeal.length) rows.push(`<div class="br-row br-heal"><span>🍖 자동 회복</span><b>${U.esc(info.autoHeal.join(' · '))}</b></div>`);
+    if (info.autoHealWarn && info.autoHealWarn.length) rows.push(`<div class="br-up warn">⚠️ ${U.esc(info.autoHealWarn.join(' · '))}</div>`);
     /* v4.1: 레이드 결과 — 누적 데미지 · 금속 파편 · 보스 드롭 */
     const rd = info.raid;
     if (rd) {
@@ -1588,6 +1684,135 @@
     el.classList.add('show');
     document.getElementById('br-village2').onclick = () => { if (P.sfx) P.sfx.click(); hideResultOverlay(); leaveBattle(true); };
   }
+  /* =====================================================================
+     v4.2.2 전투 후 자동 회복 — 전투설정 → 기타설정 (그동안 UI만 있고 미구현이던 6개 옵션)
+     · otherSpell 주술 사용 X%   — 파티 체력이 X% 이하이면 장착 부적의 '생명의 치유' 주술(MP 소모)
+     · otherItem  아이템 사용 X%  — 체력이 X% 이하이면 구운 고기(HP +60) 자동 사용
+     · otherMpRecover 기력회복 X% — 기력(MP)이 X%보다 적으면 X%까지 회복
+     · autoMeat 고기 자동 사용    — 체력이 가득 찰 때까지 구운 고기 자동 사용
+     · dropAllMeat 고기 모두 버리기 — 전투 후 남은 구운 고기 전부 버림
+     · autoStack 템 자동 겹치기    — 장비 가방이 15칸을 넘치면 빈 가방으로 자동 정리
+     ===================================================================== */
+  let lastAutoHealToast = 0;
+  function autoHealToast(msg) {
+    const now = Date.now();
+    if (now - lastAutoHealToast < 1800) return;   /* 연속 전투(제자리 자동사냥) 시 토스트 과다 스팸 방지 */
+    lastAutoHealToast = now;
+    if (P.UI && P.UI.toast) P.UI.toast(msg, 2400);
+  }
+  /** 회복 대상: 주인공 + 파티 펫(출전·탑승 포함) — 실제 저장되는 HP/MP 기준 */
+  function recoveryTargets(g) {
+    const hs = M.heroStats(g);
+    const heroU = BT.allies.find(a => a.isHero) || null;
+    const list = [{
+      name: g.name, isHero: true, pet: null, unit: heroU,
+      hp: () => g.hp, maxHp: () => hs.maxHp, mp: () => g.mp, maxMp: () => hs.maxMp,
+      addHp: n => { g.hp = Math.min(hs.maxHp, g.hp + n); if (heroU) heroU.hp = g.hp; },
+      addMp: n => { g.mp = Math.min(hs.maxMp, g.mp + n); if (heroU) heroU.mp = g.mp; }
+    }];
+    (g.party || []).forEach(pet => {
+      const st = M.petStats(pet);
+      const unit = BT.allies.find(a => a.pet === pet) || null;
+      list.push({
+        name: (D.SPECIES[pet.sp] || {}).name || '펫', isHero: false, pet, unit,
+        hp: () => pet.hp, maxHp: () => st.maxHp, mp: () => pet.mp, maxMp: () => st.maxMp,
+        addHp: n => { pet.hp = Math.min(st.maxHp, pet.hp + n); if (unit) unit.hp = pet.hp; },
+        addMp: n => { pet.mp = Math.min(st.maxMp, pet.mp + n); if (unit) unit.mp = pet.mp; }
+      });
+    });
+    return list;
+  }
+  function applyPostBattleRecovery(g, result, info) {
+    const rec = { t: Date.now(), result, parts: [], warns: [], before: '', after: '' };
+    try {
+      const bs = (g.cfg && g.cfg.bs) || {};
+      const list = recoveryTargets(g);
+      const snap = () => list.map(t => `${t.name} HP ${Math.round(t.hp())}/${t.maxHp()} · MP ${Math.round(t.mp())}/${t.maxMp()}`).join(' | ');
+      rec.before = snap();
+      const pctOf = (v, def) => clamp((v == null || isNaN(+v)) ? def : +v, 0, 100) / 100;
+      /* 1) 주술 사용 — 회복 주술(생명의 치유) */
+      const sp = (g.equip && g.equip.charm && D.SPELLS[g.equip.charm.spell]) || null;
+      if (bs.otherSpell && sp && sp.kind === 'heal') {
+        const pct = pctOf(bs.otherSpellPct, 30);
+        let casts = 0;
+        for (let n = 0; n < 4; n++) {
+          if (!list.some(t => t.hp() < t.maxHp() && t.hp() / t.maxHp() <= pct)) break;
+          if (g.mp < sp.mp) { rec.warns.push(`기력 부족 — ${sp.name} 주술을 쓰지 못했어요`); break; }
+          g.mp -= sp.mp;
+          list.forEach(t => t.addHp(Math.round(t.maxHp() * sp.pct)));
+          casts++;
+        }
+        if (casts) rec.parts.push(`${sp.icon || '💚'} ${sp.name} ×${casts}(MP −${sp.mp * casts})`);
+      }
+      /* 2) 아이템 사용 — 구운 고기 */
+      let meatUsed = 0;
+      const feedMeat = t => {
+        g.inv.meat--; meatUsed++; t.addHp(60);
+        if (t.pet) t.pet.loyalty = Math.min(100, (t.pet.loyalty || 0) + 10);
+      };
+      if (bs.otherItem) {
+        const pct = pctOf(bs.otherItemPct, 60);
+        for (const t of list) {
+          let guardN = 0;
+          while (t.hp() < t.maxHp() && t.hp() / t.maxHp() <= pct && (g.inv.meat || 0) > 0 && guardN++ < 300) feedMeat(t);
+        }
+        if (list.some(t => t.hp() < t.maxHp() && t.hp() / t.maxHp() <= pct)) rec.warns.push('구운 고기가 없어 체력을 다 못 채웠어요');
+      }
+      /* 3) 고기 자동 사용 — 체력이 가득 찰 때까지 */
+      if (bs.autoMeat) {
+        for (const t of list) {
+          let guardN = 0;
+          while (t.hp() < t.maxHp() && (g.inv.meat || 0) > 0 && guardN++ < 300) feedMeat(t);
+        }
+      }
+      if (meatUsed) rec.parts.push(`🍖 구운 고기 ×${meatUsed}`);
+      /* 4) 기력회복 — 기력(MP)이 X%보다 적으면 X%까지 회복 */
+      if (bs.otherMpRecover) {
+        const pct = pctOf(bs.otherMpRecoverPct, 100);
+        let mpGain = 0;
+        for (const t of list) {
+          const targetMp = Math.round(t.maxMp() * pct);
+          if (t.mp() < targetMp) { const d = targetMp - t.mp(); mpGain += d; t.addMp(d); }
+        }
+        if (mpGain > 0) rec.parts.push(`💧 기력 +${mpGain} (${Math.round(pct * 100)}%까지)`);
+      }
+      /* 5) 고기 모두 버리기 */
+      if (bs.dropAllMeat && (g.inv.meat || 0) > 0) { rec.parts.push(`🗑 구운 고기 ×${g.inv.meat} 버림`); g.inv.meat = 0; }
+      /* 6) 템 자동 겹치기 — 장비 가방이 15칸을 넘치면 빈 가방으로 자동 정리 */
+      if (bs.autoStack) {
+        const its = g.items || [];
+        const over = [1, 2, 3].some(b => its.filter(it => (it.bag || 1) === b).length > 15);
+        if (over) {
+          its.sort((a, b) => {
+            const sa = D.SLOT_KEYS.indexOf(a.slot), sb = D.SLOT_KEYS.indexOf(b.slot);
+            if (sa !== sb) return sa - sb;
+            const ga = D.GRADE_ORDER.indexOf(a.grade), gb = D.GRADE_ORDER.indexOf(b.grade);
+            if (ga !== gb) return ga - gb;
+            return (b.tier || 1) - (a.tier || 1);
+          });
+          its.forEach((it, i) => { it.bag = Math.floor(i / 15) + 1; });
+          rec.parts.push(`🎒 장비 가방 자동 정리(${its.length}개)`);
+        }
+      }
+      rec.after = snap();
+      /* 전투 화면 유닛 HP 바 + 상단 HUD 즉시 반영 */
+      BT.allies.forEach(a => { if (a.el$) refreshUnit(a); });
+      if (P.UI && P.UI.updateHud) P.UI.updateHud();
+      if (rec.parts.length) {
+        const msg = `🍖 자동 회복: ${rec.parts.join(' · ')}`;
+        const el = document.getElementById('battle-log');
+        const prev = el ? (el.textContent || '') : '';
+        /* 포획 성공 직후에는 포획 로그를 덮어쓰지 않고 이어서 표시 */
+        setLog(prev.indexOf('포획 성공') >= 0 ? `${prev} · ${msg}` : msg);
+        autoHealToast(msg);
+      }
+      if (rec.warns.length) autoHealToast(`⚠️ ${rec.warns.join(' · ')}`);
+    } catch (e) { try { console.warn('[autoheal]', e); } catch (_) {} }
+    BT.autoHealLog.push(rec); if (BT.autoHealLog.length > 30) BT.autoHealLog.shift();
+    BT.lastAutoHeal = rec;
+    if (info) { info.autoHeal = rec.parts; info.autoHealWarn = rec.warns; }
+    return rec;
+  }
   function leaveBattle(toVillage) {
     clearTimeout(autoTimer);
     BT.active = false; BT.busy = true; BT.phase = 'end';
@@ -1645,9 +1870,10 @@
         if (heroU) { heroU.lv = g.lv; heroU.maxHp = hs.maxHp; heroU.maxMp = hs.maxMp; heroU.atk = hs.atk; heroU.def = hs.def; heroU.spd = hs.spd; heroU.hp = hs.maxHp; heroU.mp = hs.maxMp; }
         info.ups.push({ who: g.name, lv: g.lv, pts: hUps.length * 3 });
       }
-      // 파티 펫 (출전 펫 전체 경험치)
+      // 파티 펫 (출전 펫 전체 경험치) + v4.2.2 탑승 펫(주인공과 일체화되어 출전 유닛에 없음)도 경험치 지급
+      const expPetIds = new Set();
       BT.allies.filter(a => a.kind === 'pet' && a.pet).forEach(a => {
-        const pet = a.pet;
+        const pet = a.pet; expPetIds.add(pet.id);
         const ev = P.Save.gainPetExp(pet, info.exp);
         if (ev.length) {
           const st2 = M.petStats(pet); pet.hp = st2.maxHp; pet.mp = st2.maxMp;
@@ -1656,6 +1882,24 @@
           ev.forEach(x => { if (x.evo) info.evos.push({ who: a.name, stage: x.evo }); });
         }
       });
+      /* v4.2.2: 탑승 펫 경험치 누락 수정 — 출전 유닛 목록에 없어 EXP를 못 받던 문제 (같은 펫 중복 지급 방지) */
+      {
+        const heroM0 = BT.allies.find(a => a.isHero);
+        const tPet = heroM0 && heroM0.mount && heroM0.mount.pet;
+        if (tPet && !expPetIds.has(tPet.id)) {
+          expPetIds.add(tPet.id);
+          const tName = heroM0.mount.name;
+          const ev = P.Save.gainPetExp(tPet, info.exp);
+          if (ev.length) {
+            const st2 = M.petStats(tPet);
+            /* 레벨업: 다른 출전 펫처럼 HP·MP 최대치까지 회복 + 탑승 유닛 최대 HP 동기화 */
+            heroM0.mount.maxHp = st2.maxHp; heroM0.mount.hp = st2.maxHp;
+            tPet.hp = st2.maxHp; tPet.mp = st2.maxMp;
+            info.ups.push({ who: tName, lv: tPet.lv });
+            ev.forEach(x => { if (x.evo) info.evos.push({ who: tName, stage: x.evo }); });
+          }
+        }
+      }
       // 충성도: 승리 시 출전 펫 +2
       BT.allies.filter(a => a.kind === 'pet' && a.pet).forEach(a => {
         if (a.hp > 0) { a.loyalty = Math.min(100, a.loyalty + 2); }
@@ -1692,6 +1936,11 @@
         if (a.isHero) { g.hp = a.hp; g.mp = a.mp; }
         else if (a.pet) { a.pet.hp = a.hp; a.pet.mp = a.mp; a.pet.loyalty = a.loyalty; }
       });
+      /* 탑승 펫 HP 동기화 (도주 종료 시에도 전투 중 감소분을 저장값에 반영) */
+      const heroF = BT.allies.find(a => a.isHero);
+      if (heroF && heroF.mount && heroF.mount.pet) heroF.mount.pet.hp = Math.max(0, heroF.mount.hp);
+      /* v4.2.2: 전투 후 자동 회복 (전투설정 → 기타설정) — 승리·도주 시 적용 */
+      applyPostBattleRecovery(g, result, info);
     }
     // 야생 정리
     if (BT.wildRef && P.World.cur && P.World.cur.id === BT.mapId) {
